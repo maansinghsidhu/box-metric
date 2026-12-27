@@ -275,12 +275,7 @@ class MainViewModel(
                 }
             }
             WorkbenchAction.ToggleUnitSystem -> viewModelScope.launch {
-                val next = if (uiState.value.preferences.unitSystem == UnitSystem.IMPERIAL_IN_LB) {
-                    UnitSystem.METRIC_CM_KG
-                } else {
-                    UnitSystem.IMPERIAL_IN_LB
-                }
-                prefsStore.setUnitSystem(next)
+                prefsStore.setUnitSystem(toggledUnitSystem(uiState.value.preferences.unitSystem))
             }
             is WorkbenchAction.SetDynamicColor -> viewModelScope.launch {
                 prefsStore.setDynamicColorEnabled(action.enabled)
@@ -291,14 +286,21 @@ class MainViewModel(
                     it.copy(statusBanner = if (action.enabled) "Pro Preview enabled" else "Free tier active")
                 }
             }
+            else -> handleBillingOrCloudAction(action)
+        }
+    }
+
+    private fun handleBillingOrCloudAction(action: WorkbenchAction) {
+        when (action) {
             is WorkbenchAction.AddCustomCarrier -> {
-                val entity = if (uiState.value.isProActive) buildCustomCarrierEntity(action) else null
                 if (!uiState.value.isProActive) {
                     draftState.update { it.copy(showPaywallSheet = true) }
-                } else if (entity != null) {
-                    viewModelScope.launch(Dispatchers.IO) {
-                        database.customCarrierDao().upsert(entity)
-                        draftState.update { it.copy(statusBanner = "Added custom carrier '${entity.name}'") }
+                } else {
+                    buildCustomCarrierEntity(action)?.let { entity ->
+                        viewModelScope.launch(Dispatchers.IO) {
+                            database.customCarrierDao().upsert(entity)
+                            draftState.update { it.copy(statusBanner = "Added custom carrier '${entity.name}'") }
+                        }
                     }
                 }
             }
@@ -310,12 +312,6 @@ class MainViewModel(
                 database.measurementDao().deleteById(id)
                 draftState.update { it.copy(pendingDeleteId = null, statusBanner = "Measurement deleted") }
             }
-            else -> handleBillingOrCloudAction(action)
-        }
-    }
-
-    private fun handleBillingOrCloudAction(action: WorkbenchAction) {
-        when (action) {
             is WorkbenchAction.LaunchPlan -> billingManager.launchPurchase(action.activity, action.plan)
             WorkbenchAction.RestorePurchases -> billingManager.restorePurchases()
             is WorkbenchAction.SignInGoogle -> viewModelScope.launch {
@@ -515,6 +511,9 @@ private fun applyWorkbenchMetaDraft(cur: DraftInputs, action: WorkbenchAction): 
         WorkbenchAction.DismissBanner -> cur.copy(statusBanner = null)
         else -> null
     }
+
+private fun toggledUnitSystem(current: UnitSystem): UnitSystem =
+    if (current == UnitSystem.IMPERIAL_IN_LB) UnitSystem.METRIC_CM_KG else UnitSystem.IMPERIAL_IN_LB
 
 private fun buildCustomCarrierEntity(action: WorkbenchAction.AddCustomCarrier): CustomCarrierEntity? {
     val cleanName = action.name.trim().take(48)
