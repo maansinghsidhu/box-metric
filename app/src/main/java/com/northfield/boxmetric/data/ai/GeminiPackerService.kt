@@ -101,8 +101,10 @@ class GeminiPackerService(
                         isOfflineHeuristic = true,
                     )
                 }
-                lower.contains("apparel") || lower.contains("shirt") ||
-                    lower.contains("hoodie") || lower.contains("soft") -> {
+                lower.contains("apparel") ||
+                    lower.contains("shirt") ||
+                    lower.contains("hoodie") ||
+                    lower.contains("soft") -> {
                     AiPackRecommendation(
                         recommendedBoxName = "12 × 9 × 2\" Gusseted Poly Mailer",
                         boxLengthIn = 12.0,

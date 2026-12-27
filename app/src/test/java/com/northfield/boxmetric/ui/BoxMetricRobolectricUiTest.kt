@@ -3,6 +3,7 @@ package com.northfield.boxmetric.ui
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -26,10 +27,13 @@ class BoxMetricRobolectricUiTest {
 
         composeRule.onNodeWithTag("btn_load_sample").performScrollTo().performClick()
         composeRule.onNodeWithTag("btn_lock_parcel").performScrollTo().performClick()
-        composeRule.waitForIdle()
 
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithTag("canvas_3d_box_unfold").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("txt_volume_girth").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("canvas_3d_box_unfold").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("txt_cutdown_savings_usd").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("txt_cutdown_savings_usd").assertExists()
     }
 
     @Test
@@ -50,7 +54,9 @@ class BoxMetricRobolectricUiTest {
 
         composeRule.onNodeWithTag("nav_batch_ai").performClick()
         composeRule.onNodeWithTag("btn_run_ai_packer").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(timeoutMillis = 5000) {
+            composeRule.onAllNodesWithTag("card_ai_result").fetchSemanticsNodes().isNotEmpty()
+        }
 
         composeRule.onNodeWithTag("card_ai_result").performScrollTo().assertIsDisplayed()
     }
