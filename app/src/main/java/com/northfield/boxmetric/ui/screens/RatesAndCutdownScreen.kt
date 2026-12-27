@@ -140,39 +140,54 @@ private fun IsometricCutdownCard(
                 valueRange = 0f..1f,
                 modifier = Modifier.testTag("slider_unfold"),
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.ContentCut, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.label_height_trim_cutdown),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Text(
-                    text = if (isMetric) {
-                        String.format(Locale.US, "-%.1f cm", trimMm / 10.0)
-                    } else {
-                        String.format(Locale.US, "-%.2f in", trimMm / 25.4)
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.testTag("txt_trim_amount"),
-                )
-            }
-            Slider(
-                value = trimMm.toFloat().coerceIn(0f, maxTrimMm),
-                onValueChange = { onTrimChangedMm(it.toDouble()) },
-                valueRange = 0f..maxTrimMm,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                ),
-                modifier = Modifier.testTag("slider_cutdown_trim"),
+            CutdownTrimSliderSection(
+                trimMm = trimMm,
+                maxTrimMm = maxTrimMm,
+                isMetric = isMetric,
+                onTrimChangedMm = onTrimChangedMm,
             )
             cutdown?.let { CutdownSavingsBanner(it) }
         }
     }
+}
+
+@Composable
+private fun CutdownTrimSliderSection(
+    trimMm: Double,
+    maxTrimMm: Float,
+    isMetric: Boolean,
+    onTrimChangedMm: (Double) -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.ContentCut, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = stringResource(R.string.label_height_trim_cutdown),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Text(
+            text = if (isMetric) {
+                String.format(Locale.US, "-%.1f cm", trimMm / 10.0)
+            } else {
+                String.format(Locale.US, "-%.2f in", trimMm / 25.4)
+            },
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.testTag("txt_trim_amount"),
+        )
+    }
+    Slider(
+        value = trimMm.toFloat().coerceIn(0f, maxTrimMm),
+        onValueChange = { onTrimChangedMm(it.toDouble()) },
+        valueRange = 0f..maxTrimMm,
+        colors = SliderDefaults.colors(
+            thumbColor = MaterialTheme.colorScheme.primary,
+            activeTrackColor = MaterialTheme.colorScheme.primary,
+        ),
+        modifier = Modifier.testTag("slider_cutdown_trim"),
+    )
 }
 
 @Composable

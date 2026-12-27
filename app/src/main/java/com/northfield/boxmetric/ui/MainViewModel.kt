@@ -235,7 +235,7 @@ class MainViewModel(
         when (action) {
             is WorkbenchAction.ShareTextSpec -> ioCoordinator.shareTextSpec(action.context, state)
             is WorkbenchAction.ExportCsv -> {
-                val rows = buildCsvRows(state, action.singleActiveOnly)
+                val rows = ioCoordinator.buildCsvRowsForExport(state, action.singleActiveOnly)
                 if (rows.isEmpty()) {
                     draftState.update { it.copy(statusBanner = "Save a parcel first to export CSV") }
                 } else {
@@ -291,9 +291,17 @@ class MainViewModel(
                     it.copy(statusBanner = if (action.enabled) "Pro Preview enabled" else "Free tier active")
                 }
             }
-            is WorkbenchAction.LaunchPlan -> billingManager.launchPurchase(action.activity, action.plan)
-            WorkbenchAction.RestorePurchases -> billingManager.restorePurchases()
-            is WorkbenchAction.AddCustomCarrier -> insertCustomCarrier(action)
+            is WorkbenchAction.AddCustomCarrier -> {
+                val entity = if (uiState.value.isProActive) buildCustomCarrierEntity(action) else null
+                if (!uiState.value.isProActive) {
+                    draftState.update { it.copy(showPaywallSheet = true) }
+                } else if (entity != null) {
+                    viewModelScope.launch(Dispatchers.IO) {
+                        database.customCarrierDao().upsert(entity)
+                        draftState.update { it.copy(statusBanner = "Added custom carrier '${entity.name}'") }
+                    }
+                }
+            }
             is WorkbenchAction.DeleteCustomCarrier -> viewModelScope.launch(Dispatchers.IO) {
                 database.customCarrierDao().deleteById(action.id)
             }
@@ -302,6 +310,14 @@ class MainViewModel(
                 database.measurementDao().deleteById(id)
                 draftState.update { it.copy(pendingDeleteId = null, statusBanner = "Measurement deleted") }
             }
+            else -> handleBillingOrCloudAction(action)
+        }
+    }
+
+    private fun handleBillingOrCloudAction(action: WorkbenchAction) {
+        when (action) {
+            is WorkbenchAction.LaunchPlan -> billingManager.launchPurchase(action.activity, action.plan)
+            WorkbenchAction.RestorePurchases -> billingManager.restorePurchases()
             is WorkbenchAction.SignInGoogle -> viewModelScope.launch {
                 cloudSync.signInWithGoogle(action.activityContext, action.webClientId)
                     .onSuccess { acc ->
@@ -320,18 +336,6 @@ class MainViewModel(
                 }
             }
             else -> Unit
-        }
-    }
-
-    private fun insertCustomCarrier(action: WorkbenchAction.AddCustomCarrier) {
-        if (!uiState.value.isProActive) {
-            draftState.update { it.copy(showPaywallSheet = true) }
-            return
-        }
-        val entity = buildCustomCarrierEntity(action) ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            database.customCarrierDao().upsert(entity)
-            draftState.update { it.copy(statusBanner = "Added custom carrier '${entity.name}'") }
         }
     }
 
@@ -546,28 +550,6 @@ private fun buildMeasurementRecord(state: WorkbenchUiState): ParcelMeasurementRe
         createdAtEpochMs = System.currentTimeMillis(),
     )
 }
-
-private fun buildCsvRows(state: WorkbenchUiState, singleActiveOnly: Boolean): List<ParcelMeasurementRecord> =
-    if (singleActiveOnly) {
-        val best = state.carrierQuotes.firstOrNull()
-        listOf(
-            ParcelMeasurementRecord(
-                id = "active",
-                label = state.parcelLabel,
-                lengthMm = state.activeDimensions.lengthMm,
-                widthMm = state.activeDimensions.widthMm,
-                heightMm = state.activeDimensions.heightMm,
-                actualWeightGrams = state.activeDimensions.actualWeightGrams,
-                bestCarrierName = best?.profile?.name ?: "USPS",
-                billableWeightLb = best?.billableWeightLb ?: 1,
-                estimatedSavingsUsd = state.cutdownAnalysis?.estimatedSavingsUsd ?: 0.0,
-                calibrationSource = "Live HUD",
-                createdAtEpochMs = System.currentTimeMillis(),
-            ),
-        )
-    } else {
-        state.measurements
-    }
 
 private fun formatWidgetDimensions(dims: ParcelDimensionsMm, unitSystem: UnitSystem): String =
     if (unitSystem == UnitSystem.IMPERIAL_IN_LB) {

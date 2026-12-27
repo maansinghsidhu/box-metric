@@ -51,7 +51,6 @@ object PlanarHomographySolver {
                 "Parcel corners must form a convex quadrilateral"
             else -> null
         }
-        if (invalidMessage != null) return invalidResult(invalidMessage)
 
         val worldCard = listOf(
             0.0 to 0.0,
@@ -59,14 +58,18 @@ object PlanarHomographySolver {
             CARD_LENGTH_MM to CARD_WIDTH_MM,
             0.0 to CARD_WIDTH_MM,
         )
-        val h = computeHomography(scaledCard, worldCard)
-            ?: return invalidResult("Singular card homography matrix")
-
-        val worldParcel = scaledParcel.mapNotNull { (u, v) -> projectPoint(h, u, v) }
-        return if (worldParcel.size != 4) {
-            invalidResult("Parcel point maps near infinity")
+        val h = if (invalidMessage == null) computeHomography(scaledCard, worldCard) else null
+        val worldParcel = if (h != null) {
+            scaledParcel.mapNotNull { (u, v) -> projectPoint(h, u, v) }
         } else {
-            buildMeasurementResult(h, scaledCard, worldParcel)
+            emptyList()
+        }
+
+        return when {
+            invalidMessage != null -> invalidResult(invalidMessage)
+            h == null -> invalidResult("Singular card homography matrix")
+            worldParcel.size != 4 -> invalidResult("Parcel point maps near infinity")
+            else -> buildMeasurementResult(h, scaledCard, worldParcel)
         }
     }
 

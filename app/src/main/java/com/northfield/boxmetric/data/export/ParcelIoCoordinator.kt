@@ -98,6 +98,31 @@ class ParcelIoCoordinator(
         shareFile(context, file, "application/json", "Export BoxMetric Backup JSON")
     }
 
+    fun buildCsvRowsForExport(
+        state: WorkbenchUiState,
+        singleActiveOnly: Boolean,
+    ): List<ParcelMeasurementRecord> =
+        if (singleActiveOnly) {
+            val best = state.carrierQuotes.firstOrNull()
+            listOf(
+                ParcelMeasurementRecord(
+                    id = "active",
+                    label = state.parcelLabel,
+                    lengthMm = state.activeDimensions.lengthMm,
+                    widthMm = state.activeDimensions.widthMm,
+                    heightMm = state.activeDimensions.heightMm,
+                    actualWeightGrams = state.activeDimensions.actualWeightGrams,
+                    bestCarrierName = best?.profile?.name ?: "USPS",
+                    billableWeightLb = best?.billableWeightLb ?: 1,
+                    estimatedSavingsUsd = state.cutdownAnalysis?.estimatedSavingsUsd ?: 0.0,
+                    calibrationSource = "Live HUD",
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
+            )
+        } else {
+            state.measurements
+        }
+
     private fun shareFile(context: Context, file: File, mimeType: String, chooserTitle: String) {
         val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
