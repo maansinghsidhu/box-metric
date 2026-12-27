@@ -1,0 +1,14 @@
+BoxMetric reemplaza las reglas ARCore inestables con un calibrador óptico de tarjetas de 4 esquinas (ISO/IEC 7810 ID-1), junto con un simulador interactivo de despliegue isométrico 3D y corte de altura.
+
+Características principales:
+• Calibrador óptico con tarjeta de referencia
+• Matriz de peso dimensional USPS, UPS/FedEx e internacional
+• Simulador de reducción de cajas en 3D
+• Widget Glance y mosaico de ajustes rápidos
+• Exportación de especificaciones a CSV
+• Empacador de mesa Gemini 2.5 Flash (Pro)
+• Comprobante de empaque PDF y auditoría (Pro)
+• Divisores de transportista personalizados (Pro)
+• Sincronización Cloud Firestore (Pro)
+
+Publicado por Northfield Software LTD.

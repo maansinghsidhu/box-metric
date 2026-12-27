@@ -1,0 +1,14 @@
+BoxMetric, kararsız ARCore cetvellerini herhangi bir ISO/IEC 7810 ID-1 karta karşı kalibre edilmiş 4 Köşeli Düzlemsel Homografi Kart Kalibratörü ve interaktif 3D Kutu Açılım Simülatörü ile değiştirir.
+
+Temel Özellikler:
+• CameraX 4 Köşeli Kart Kalibratörü
+• USPS, UPS/FedEx ve Uluslararası Ağırlık Matrisi
+• 3D İzometrik Kutu Açılım ve Yükseklik Kırpma Simülatörü
+• Glance Widget & Hızlı Ayarlar Kutucuğu
+• CSV Dışa Aktarma
+• Gemini 2.5 Flash Masaüstü Paketleyici (Pro)
+• Markalı PDF Paketleme Fişi (Pro)
+• Özel Taşıyıcı Bölenleri (Pro)
+• Cloud Firestore Senkronizasyonu (Pro)
+
+Northfield Software LTD. tarafından yayınlanmıştır.

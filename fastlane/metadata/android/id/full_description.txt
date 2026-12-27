@@ -1,0 +1,10 @@
+BoxMetric menggantikan penggaris ARCore dengan kalibrator kartu homografi planar 4 sudut, ditambah simulator lipatan isometrik 3D interaktif.
+
+Fitur Utama:
+• Kalibrator optik CameraX
+• Matriks berat dimensi USPS, UPS/FedEx & Intl
+• Simulator pemotongan kotak 3D
+• Widget Glance & Tombol Pengaturan Cepat
+• Ekspor CSV & Gemini 2.5 Flash Packer.
+
+Dipublikasikan oleh Northfield Software LTD.

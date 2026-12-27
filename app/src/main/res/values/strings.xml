@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">BoxMetric</string>
+    <string name="subtitle_hud_workbench">Optical Parcel Calibrator &amp; Dim-Weight HUD</string>
+
+    <string name="qs_tile_measure_label">Measure Parcel</string>
+    <string name="widget_carrier_name">BoxMetric Carrier Rate</string>
+    <string name="widget_carrier_desc">Latest parcel dimensions and lowest carrier dim-weight rate</string>
+    <string name="widget_preview_dims" translatable="false">12 × 9 × 6 in · USPS 4 lb</string>
+    <string name="widget_tap_measure">Tap to measure parcel</string>
+
+    <string name="shortcut_measure_short">Measure</string>
+    <string name="shortcut_measure_long">Measure Parcel</string>
+    <string name="shortcut_cutdown_short">Cutdown</string>
+    <string name="shortcut_cutdown_long">3D Box Cutdown</string>
+    <string name="shortcut_ai_packer_short">AI Packer</string>
+    <string name="shortcut_ai_packer_long">Gemini AI Table Packer</string>
+
+    <string name="nav_calibrate">Calibrate</string>
+    <string name="nav_cutdown">Cutdown</string>
+    <string name="nav_batch_ai">Batch &amp; AI</string>
+    <string name="nav_logbook">Logbook</string>
+
+    <string name="action_camera">Camera</string>
+    <string name="action_live">Live</string>
+    <string name="action_snap">Freeze</string>
+    <string name="action_photo">Pick Photo</string>
+    <string name="action_reset">Reset Reticle</string>
+    <string name="action_sample_parcel">Sample Parcel</string>
+    <string name="action_lock_save_parcel">Lock &amp; Save Parcel</string>
+
+    <string name="label_measured_footprint">Measured Parcel (L × W × H)</string>
+    <string name="label_parcel_height">Box Height / Depth</string>
+    <string name="label_actual_weight">Scale Weight</string>
+    <string name="label_parcel_reference">Parcel Reference Label</string>
+
+    <string name="title_3d_box_cutdown">3D Isometric Unfold &amp; Height-Trim</string>
+    <string name="label_unfold_dieline">Unfold Box to Flat Dieline</string>
+    <string name="label_height_trim_cutdown">Box-Cutdown Height Trim</string>
+    <string name="label_cutdown_savings">Estimated Cutdown Savings</string>
+    <string name="title_carrier_dim_matrix">Carrier Dimensional Weight Matrix</string>
+    <string name="action_share_spec">Share Spec</string>
+    <string name="action_export_csv">Export CSV</string>
+    <string name="action_export_pdf">PDF Packing Slip</string>
+    <string name="action_export_pdf_pro">PDF Slip (Pro)</string>
+
+    <string name="title_ai_table_packer">Gemini 2.5 Flash Table Packer</string>
+    <string name="label_ai_items_input">Items on Table / Packing Notes</string>
+    <string name="label_fragile_void_fill">Fragile Cushion &amp; Void-Fill Margin</string>
+    <string name="action_analyze_gemini">Analyze Items for Optimal Box</string>
+    <string name="action_unlock_ai_packer">Unlock Pro for AI Table Packer</string>
+    <string name="action_load_in_workbench">Load Recommended Box</string>
+
+    <string name="title_batch_matrix">Multi-Parcel Batch Matrix</string>
+    <string name="desc_batch_matrix">Select saved parcels or SKU boxes to compare total carrier billable weight.</string>
+    <string name="title_custom_carriers">Custom Carrier Negotiated Divisors</string>
+    <string name="label_carrier_name">Carrier Name</string>
+    <string name="label_divisor">Divisor</string>
+    <string name="action_add_carrier">Add Carrier Profile</string>
+    <string name="action_add_carrier_pro">Add Custom Carrier (Pro)</string>
+    <string name="action_delete">Delete</string>
+
+    <string name="dialog_delete_title">Delete Parcel Measurement?</string>
+    <string name="dialog_delete_body">This permanently removes the saved parcel record from your local logbook.</string>
+    <string name="action_cancel">Cancel</string>
+
+    <string name="title_parcel_logbook">Saved Parcel Logbook</string>
+    <string name="label_search_parcels">Filter by parcel label or carrier</string>
+    <string name="action_backup_json">Backup JSON</string>
+    <string name="action_import_json">Import JSON</string>
+    <string name="empty_logbook_message">No saved measurements yet. Lock a parcel in the Calibrate HUD to log it here.</string>
+
+    <string name="title_boxmetric_pro">BoxMetric Pro</string>
+    <string name="desc_boxmetric_pro">Unlock Gemini 2.5 Flash AI packing, branded PDF slips, custom carrier divisors, and multi-device Firestore sync.</string>
+    <string name="label_pending_purchase">Purchase pending confirmation in Google Play.</string>
+    <string name="plan_yearly_best_value">Annual Pro (Best Value)</string>
+    <string name="plan_monthly">Monthly Pro</string>
+    <string name="plan_lifetime">Lifetime Unlock</string>
+    <string name="action_restore_purchases">Restore Purchases</string>
+    <string name="label_debug_pro_preview">Test / Debug Pro Preview</string>
+    <string name="desc_debug_pro_preview">Preview Pro features offline without live Play Billing checkout.</string>
+
+    <string name="title_workbench_settings">Workbench &amp; Cloud Sync</string>
+    <string name="label_metric_units">Metric Units (cm / kg)</string>
+    <string name="label_dynamic_color">Material You Dynamic Colors</string>
+    <string name="action_google_signin">Sign In with Google</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_sync_now">Sync Now</string>
+    <string name="action_privacy_policy">Privacy Policy</string>
+</resources>

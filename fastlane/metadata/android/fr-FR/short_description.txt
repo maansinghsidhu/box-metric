@@ -1,0 +1,1 @@
+Cadrez un colis près d'une carte pour mesurer L×l×H et le poids volumétrique.

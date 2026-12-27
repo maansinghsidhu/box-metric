@@ -1,0 +1,1 @@
+Snap a parcel beside any standard card to lock exact L×W×H and dim weight.

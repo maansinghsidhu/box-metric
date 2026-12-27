@@ -1,0 +1,10 @@
+BoxMetric offers calibrated 4-corner planar homography card calibration and interactive 3D box unfold simulation.
+
+Key Features:
+• CameraX 4-corner planar homography calibration
+• USPS, UPS/FedEx & International matrix
+• 3D isometric box unfold & height-trim simulator
+• Quick settings tile & glance widget
+• CSV export & Gemini 2.5 Flash table packer.
+
+Published by Northfield Software LTD.

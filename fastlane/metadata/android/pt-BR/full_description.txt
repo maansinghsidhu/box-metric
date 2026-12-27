@@ -1,0 +1,14 @@
+O BoxMetric substitui réguas ARCore imprecisas por um calibrador homográfico planar de 4 cantos calibrado com qualquer cartão ISO/IEC 7810 ID-1, associado a um simulador interativo de desdobramento 3D.
+
+Principais recursos:
+• Calibração por cartão de referência
+• Matriz de peso dimensional USPS, UPS/FedEx e Intl
+• Simulador 3D de corte e redução de caixas
+• Widget Glance e Atalho de Configurações
+• Exportação de especificações e CSV
+• Empacotador de mesa Gemini 2.5 Flash (Pro)
+• Comprovante PDF e auditoria (Pro)
+• Divisores de transportadora personalizados (Pro)
+• Sincronização Cloud Firestore (Pro)
+
+Publicado por Northfield Software LTD.

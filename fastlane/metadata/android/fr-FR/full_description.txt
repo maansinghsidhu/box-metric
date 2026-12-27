@@ -1,0 +1,14 @@
+BoxMetric remplace les règles ARCore par un étalonneur optique de carte à homographie planaire à 4 coins (ISO/IEC 7810 ID-1), associé à un simulateur interactif de dépliage 3D.
+
+Fonctionnalités clés :
+• Étalonneur optique par carte de référence
+• Matrice de poids volumétrique USPS, UPS/FedEx et Intl
+• Simulateur 3D de réduction de cartons
+• Widget Glance et tuile de paramètres rapides
+• Exportation de spécifications et CSV
+• Emballeur de table Gemini 2.5 Flash (Pro)
+• Bon de colisage PDF personnalisé (Pro)
+• Diviseurs de transporteur personnalisés (Pro)
+• Synchronisation Cloud Firestore (Pro)
+
+Publié par Northfield Software LTD.
