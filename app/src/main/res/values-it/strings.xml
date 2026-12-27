@@ -58,7 +58,7 @@
     <string name="label_search_parcels">Filtra per etichetta pacco o corriere</string>
     <string name="action_backup_json">Backup JSON</string>
     <string name="action_import_json">Importa JSON</string>
-    <string name="empty_logbook_message">Nessuna misurazione salvata. Blocca un pacco nell'HUD di calibrazione per registrarlo qui.</string>
+    <string name="empty_logbook_message">Nessuna misurazione salvata. Blocca un pacco nell\'HUD di calibrazione per registrarlo qui.</string>
     <string name="title_boxmetric_pro">BoxMetric Pro</string>
     <string name="desc_boxmetric_pro">Sblocca imballaggio IA Gemini 2.5 Flash, ricevute PDF brandizzate, divisori corriere personalizzati e sincronizzazione Cloud Firestore.</string>
     <string name="label_pending_purchase">Acquisto in attesa di conferma su Google Play.</string>

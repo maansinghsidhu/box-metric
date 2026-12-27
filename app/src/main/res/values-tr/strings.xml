@@ -41,7 +41,7 @@
     <string name="label_ai_items_input">Masadaki Öğeler / Paketleme Notları</string>
     <string name="label_fragile_void_fill">Kırılgan Yastık &amp; Boşluk Doldurma Payı</string>
     <string name="action_analyze_gemini">En Uygun Kutu İçin Öğeleri Analiz Et</string>
-    <string name="action_unlock_ai_packer">AI Paketleyici için Pro'yu Kilitsiz Yap</string>
+    <string name="action_unlock_ai_packer">AI Paketleyici için Pro\'yu Kilitsiz Yap</string>
     <string name="action_load_in_workbench">Önerilen Kutuyu Yükle</string>
     <string name="title_batch_matrix">Çoklu Paket Toplu Matrisi</string>
     <string name="desc_batch_matrix">Toplam faturalandırılabilir taşıyıcı ağırlığını karşılaştırmak için kaydedilmiş paketleri veya SKU kutularını seçin.</string>
@@ -58,10 +58,10 @@
     <string name="label_search_parcels">Paket etiketine veya taşıyıcıya göre filtrele</string>
     <string name="action_backup_json">JSON Yedekle</string>
     <string name="action_import_json">JSON İçe Aktar</string>
-    <string name="empty_logbook_message">Henüz kaydedilmiş ölçüm yok. Buraya kaydetmek için kalibrasyon HUD'sinde bir paketi kilitleyin.</string>
+    <string name="empty_logbook_message">Henüz kaydedilmiş ölçüm yok. Buraya kaydetmek için kalibrasyon HUD\'sinde bir paketi kilitleyin.</string>
     <string name="title_boxmetric_pro">BoxMetric Pro</string>
     <string name="desc_boxmetric_pro">Gemini 2.5 Flash AI paketleme, markalı PDF fişleri, özel taşıyıcı bölenleri ve bulut senkronizasyonunu açın.</string>
-    <string name="label_pending_purchase">Google Play'de satın alma onayı bekleniyor.</string>
+    <string name="label_pending_purchase">Google Play\'de satın alma onayı bekleniyor.</string>
     <string name="plan_yearly_best_value">Yıllık Pro (En İyi Değer)</string>
     <string name="plan_monthly">Aylık Pro</string>
     <string name="plan_lifetime">Ömür Boyu Kilit Açma</string>

@@ -196,57 +196,6 @@ object PlanarHomographySolver {
         return if (singular) null else backSubstitute(a, b, n)
     }
 
-    private fun findPivotRow(a: Array<DoubleArray>, col: Int, n: Int): Int {
-        var pivotRow = col
-        var maxVal = abs(a[col][col])
-        for (row in col + 1 until n) {
-            val candidate = abs(a[row][col])
-            if (candidate > maxVal) {
-                maxVal = candidate
-                pivotRow = row
-            }
-        }
-        return pivotRow
-    }
-
-    private fun swapRows(a: Array<DoubleArray>, b: DoubleArray, r1: Int, r2: Int) {
-        if (r1 != r2) {
-            val tmpRow = a[r1]
-            a[r1] = a[r2]
-            a[r2] = tmpRow
-            val tmpB = b[r1]
-            b[r1] = b[r2]
-            b[r2] = tmpB
-        }
-    }
-
-    private fun eliminateColumn(a: Array<DoubleArray>, b: DoubleArray, col: Int, n: Int) {
-        val pivot = a[col][col]
-        for (row in col + 1 until n) {
-            val factor = a[row][col] / pivot
-            if (factor != 0.0) {
-                for (j in col until n) {
-                    a[row][j] -= factor * a[col][j]
-                }
-                b[row] -= factor * b[col]
-            }
-        }
-    }
-
-    private fun backSubstitute(a: Array<DoubleArray>, b: DoubleArray, n: Int): DoubleArray? {
-        val x = DoubleArray(n)
-        for (row in n - 1 downTo 0) {
-            var sum = b[row]
-            for (j in row + 1 until n) {
-                sum -= a[row][j] * x[j]
-            }
-            val diag = a[row][row]
-            if (abs(diag) < SINGULAR_EPSILON) return null
-            x[row] = sum / diag
-        }
-        return x
-    }
-
     fun isStrictlyConvexQuad(pts: List<Pair<Double, Double>>): Boolean {
         if (pts.size != 4) return false
         var sign = 0
@@ -287,4 +236,57 @@ object PlanarHomographySolver {
             geometryErrorPct = 100.0,
             statusReason = reason,
         )
+}
+
+private const val MATRIX_SINGULAR_EPS = 1e-10
+
+private fun findPivotRow(a: Array<DoubleArray>, col: Int, n: Int): Int {
+    var pivotRow = col
+    var maxVal = abs(a[col][col])
+    for (row in col + 1 until n) {
+        val candidate = abs(a[row][col])
+        if (candidate > maxVal) {
+            maxVal = candidate
+            pivotRow = row
+        }
+    }
+    return pivotRow
+}
+
+private fun swapRows(a: Array<DoubleArray>, b: DoubleArray, r1: Int, r2: Int) {
+    if (r1 != r2) {
+        val tmpRow = a[r1]
+        a[r1] = a[r2]
+        a[r2] = tmpRow
+        val tmpB = b[r1]
+        b[r1] = b[r2]
+        b[r2] = tmpB
+    }
+}
+
+private fun eliminateColumn(a: Array<DoubleArray>, b: DoubleArray, col: Int, n: Int) {
+    val pivot = a[col][col]
+    for (row in col + 1 until n) {
+        val factor = a[row][col] / pivot
+        if (factor != 0.0) {
+            for (j in col until n) {
+                a[row][j] -= factor * a[col][j]
+            }
+            b[row] -= factor * b[col]
+        }
+    }
+}
+
+private fun backSubstitute(a: Array<DoubleArray>, b: DoubleArray, n: Int): DoubleArray? {
+    val x = DoubleArray(n)
+    for (row in n - 1 downTo 0) {
+        var sum = b[row]
+        for (j in row + 1 until n) {
+            sum -= a[row][j] * x[j]
+        }
+        val diag = a[row][row]
+        if (abs(diag) < MATRIX_SINGULAR_EPS) return null
+        x[row] = sum / diag
+    }
+    return x
 }

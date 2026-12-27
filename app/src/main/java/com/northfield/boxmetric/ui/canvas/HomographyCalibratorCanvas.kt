@@ -63,11 +63,13 @@ fun HomographyCalibratorCanvas(
                     onDragStart = { startOffset ->
                         val picked = pickNearestCornerHandle(
                             startOffset = startOffset,
-                            widthPx = size.width.toFloat().coerceAtLeast(1f),
-                            heightPx = size.height.toFloat().coerceAtLeast(1f),
-                            touchRadiusPx = 44.dp.toPx(),
-                            cardCorners = currentCardCorners,
-                            parcelCorners = currentParcelCorners,
+                            dragState = CalibratorDragState(
+                                widthPx = size.width.toFloat().coerceAtLeast(1f),
+                                heightPx = size.height.toFloat().coerceAtLeast(1f),
+                                touchRadiusPx = 44.dp.toPx(),
+                                cardCorners = currentCardCorners,
+                                parcelCorners = currentParcelCorners,
+                            ),
                         )
                         activeHandle = picked
                         if (picked >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -80,10 +82,13 @@ fun HomographyCalibratorCanvas(
                         applyCornerDrag(
                             handleIndex = activeHandle,
                             dragAmount = dragAmount,
-                            widthPx = size.width.toFloat().coerceAtLeast(1f),
-                            heightPx = size.height.toFloat().coerceAtLeast(1f),
-                            cardCorners = currentCardCorners,
-                            parcelCorners = currentParcelCorners,
+                            dragState = CalibratorDragState(
+                                widthPx = size.width.toFloat().coerceAtLeast(1f),
+                                heightPx = size.height.toFloat().coerceAtLeast(1f),
+                                touchRadiusPx = 0f,
+                                cardCorners = currentCardCorners,
+                                parcelCorners = currentParcelCorners,
+                            ),
                             onCardMoved = onCardCornerMoved,
                             onParcelMoved = onParcelCornerMoved,
                         )
@@ -111,25 +116,29 @@ fun HomographyCalibratorCanvas(
     }
 }
 
+private data class CalibratorDragState(
+    val widthPx: Float,
+    val heightPx: Float,
+    val touchRadiusPx: Float,
+    val cardCorners: List<NormalizedPoint>,
+    val parcelCorners: List<NormalizedPoint>,
+)
+
 private fun pickNearestCornerHandle(
     startOffset: Offset,
-    widthPx: Float,
-    heightPx: Float,
-    touchRadiusPx: Float,
-    cardCorners: List<NormalizedPoint>,
-    parcelCorners: List<NormalizedPoint>,
+    dragState: CalibratorDragState,
 ): Int {
     var bestIdx = -1
-    var bestDist = touchRadiusPx
-    cardCorners.forEachIndexed { idx, pt ->
-        val d = hypot(pt.x * widthPx - startOffset.x, pt.y * heightPx - startOffset.y)
+    var bestDist = dragState.touchRadiusPx
+    dragState.cardCorners.forEachIndexed { idx, pt ->
+        val d = hypot(pt.x * dragState.widthPx - startOffset.x, pt.y * dragState.heightPx - startOffset.y)
         if (d < bestDist) {
             bestDist = d
             bestIdx = idx
         }
     }
-    parcelCorners.forEachIndexed { idx, pt ->
-        val d = hypot(pt.x * widthPx - startOffset.x, pt.y * heightPx - startOffset.y)
+    dragState.parcelCorners.forEachIndexed { idx, pt ->
+        val d = hypot(pt.x * dragState.widthPx - startOffset.x, pt.y * dragState.heightPx - startOffset.y)
         if (d < bestDist) {
             bestDist = d
             bestIdx = 4 + idx
@@ -141,21 +150,18 @@ private fun pickNearestCornerHandle(
 private fun applyCornerDrag(
     handleIndex: Int,
     dragAmount: Offset,
-    widthPx: Float,
-    heightPx: Float,
-    cardCorners: List<NormalizedPoint>,
-    parcelCorners: List<NormalizedPoint>,
+    dragState: CalibratorDragState,
     onCardMoved: (Int, NormalizedPoint) -> Unit,
     onParcelMoved: (Int, NormalizedPoint) -> Unit,
 ) {
-    val dx = dragAmount.x / widthPx
-    val dy = dragAmount.y / heightPx
+    val dx = dragAmount.x / dragState.widthPx
+    val dy = dragAmount.y / dragState.heightPx
     if (handleIndex in 0..3) {
-        val pt = cardCorners.getOrNull(handleIndex) ?: return
+        val pt = dragState.cardCorners.getOrNull(handleIndex) ?: return
         onCardMoved(handleIndex, clampedPoint(pt, dx, dy))
     } else if (handleIndex in 4..7) {
         val idx = handleIndex - 4
-        val pt = parcelCorners.getOrNull(idx) ?: return
+        val pt = dragState.parcelCorners.getOrNull(idx) ?: return
         onParcelMoved(idx, clampedPoint(pt, dx, dy))
     }
 }
