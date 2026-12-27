@@ -8,9 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.northfield.boxmetric.ui.BoxMetricWorkbenchApp
 import com.northfield.boxmetric.ui.MainViewModel
 import com.northfield.boxmetric.ui.WorkbenchMode
-import com.northfield.boxmetric.ui.BoxMetricWorkbenchApp
 import com.northfield.boxmetric.ui.theme.BoxMetricTheme
 
 class MainActivity : ComponentActivity() {

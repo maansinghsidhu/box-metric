@@ -230,8 +230,8 @@ object PlanarHomographySolver {
         b: Pair<Double, Double>,
     ): Double = hypot(b.first - a.first, b.second - a.second)
 
-    private fun invalidResult(reason: String): HomographyCalibrationResult =
-        HomographyCalibrationResult(
+    private fun invalidResult(reason: String): HomographyCalibrationResult {
+        return HomographyCalibrationResult(
             matrix = null,
             isValid = false,
             parcelLengthMm = 0.0,
@@ -239,6 +239,7 @@ object PlanarHomographySolver {
             geometryErrorPct = 100.0,
             statusReason = reason,
         )
+    }
 }
 
 private const val MATRIX_SINGULAR_EPS = 1e-10

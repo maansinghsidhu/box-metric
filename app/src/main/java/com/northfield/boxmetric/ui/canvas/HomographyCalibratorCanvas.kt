@@ -166,11 +166,12 @@ private fun applyCornerDrag(
     }
 }
 
-private fun clampedPoint(pt: NormalizedPoint, dx: Float, dy: Float): NormalizedPoint =
-    NormalizedPoint(
+private fun clampedPoint(pt: NormalizedPoint, dx: Float, dy: Float): NormalizedPoint {
+    return NormalizedPoint(
         x = (pt.x + dx).coerceIn(0.04f, 0.96f),
         y = (pt.y + dy).coerceIn(0.06f, 0.94f),
     )
+}
 
 private fun DrawScope.drawCalibratorGrid() {
     val step = 32.dp.toPx()

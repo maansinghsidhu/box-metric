@@ -26,21 +26,20 @@ class ParcelIoCoordinator(
         }.getOrNull()
     }
 
-    suspend fun readBoundedBackupJson(uri: Uri): Result<ParcelBackupBundle> =
-        withContext(Dispatchers.IO) {
-            val raw = runCatching {
-                appContext.contentResolver.openInputStream(uri)?.use { stream ->
-                    val bytes = stream.readNBytes(ParcelExportCodec.MAX_IMPORT_BYTES + 1)
-                    if (bytes.size > ParcelExportCodec.MAX_IMPORT_BYTES) null else bytes.toString(Charsets.UTF_8)
-                }
-            }.getOrNull()
-
-            if (raw == null) {
-                Result.failure(IllegalArgumentException("Import rejected: file unreadable or > 2 MB limit"))
-            } else {
-                ParcelExportCodec.decodeBundleJson(raw)
+    suspend fun readBoundedBackupJson(uri: Uri): Result<ParcelBackupBundle> = withContext(Dispatchers.IO) {
+        val raw = runCatching {
+            appContext.contentResolver.openInputStream(uri)?.use { stream ->
+                val bytes = stream.readNBytes(ParcelExportCodec.MAX_IMPORT_BYTES + 1)
+                if (bytes.size > ParcelExportCodec.MAX_IMPORT_BYTES) null else bytes.toString(Charsets.UTF_8)
             }
+        }.getOrNull()
+
+        if (raw == null) {
+            Result.failure(IllegalArgumentException("Import rejected: file unreadable or > 2 MB limit"))
+        } else {
+            ParcelExportCodec.decodeBundleJson(raw)
         }
+    }
 
     fun shareTextSpec(context: Context, state: WorkbenchUiState) {
         val text = ParcelExportCodec.formatSingleQuoteText(
@@ -101,8 +100,8 @@ class ParcelIoCoordinator(
     fun buildCsvRowsForExport(
         state: WorkbenchUiState,
         singleActiveOnly: Boolean,
-    ): List<ParcelMeasurementRecord> =
-        if (singleActiveOnly) {
+    ): List<ParcelMeasurementRecord> {
+        return if (singleActiveOnly) {
             val best = state.carrierQuotes.firstOrNull()
             listOf(
                 ParcelMeasurementRecord(
@@ -122,6 +121,7 @@ class ParcelIoCoordinator(
         } else {
             state.measurements
         }
+    }
 
     private fun shareFile(context: Context, file: File, mimeType: String, chooserTitle: String) {
         val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)

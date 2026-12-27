@@ -430,8 +430,8 @@ class MainViewModel(
     }
 }
 
-private fun applyCalibrationDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? =
-    when (action) {
+private fun applyCalibrationDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? {
+    return when (action) {
         is WorkbenchAction.SetMode -> cur.copy(activeMode = action.mode)
         is WorkbenchAction.MoveCardCorner -> {
             val list = cur.cardCorners.toMutableList()
@@ -479,9 +479,10 @@ private fun applyCalibrationDraft(cur: DraftInputs, action: WorkbenchAction): Dr
             cur.copy(actualWeightGrams = action.grams.coerceIn(50.0, 50_000.0))
         else -> null
     }
+}
 
-private fun applyWorkbenchMetaDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? =
-    when (action) {
+private fun applyWorkbenchMetaDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? {
+    return when (action) {
         is WorkbenchAction.SetTrimMm -> {
             val maxTrim = (cur.heightMm - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
             cur.copy(trimMm = action.mm.coerceIn(0.0, maxTrim))
@@ -511,9 +512,11 @@ private fun applyWorkbenchMetaDraft(cur: DraftInputs, action: WorkbenchAction): 
         WorkbenchAction.DismissBanner -> cur.copy(statusBanner = null)
         else -> null
     }
+}
 
-private fun toggledUnitSystem(current: UnitSystem): UnitSystem =
-    if (current == UnitSystem.IMPERIAL_IN_LB) UnitSystem.METRIC_CM_KG else UnitSystem.IMPERIAL_IN_LB
+private fun toggledUnitSystem(current: UnitSystem): UnitSystem {
+    return if (current == UnitSystem.IMPERIAL_IN_LB) UnitSystem.METRIC_CM_KG else UnitSystem.IMPERIAL_IN_LB
+}
 
 private fun buildCustomCarrierEntity(action: WorkbenchAction.AddCustomCarrier): CustomCarrierEntity? {
     val cleanName = action.name.trim().take(48)
@@ -550,12 +553,13 @@ private fun buildMeasurementRecord(state: WorkbenchUiState): ParcelMeasurementRe
     )
 }
 
-private fun formatWidgetDimensions(dims: ParcelDimensionsMm, unitSystem: UnitSystem): String =
-    if (unitSystem == UnitSystem.IMPERIAL_IN_LB) {
+private fun formatWidgetDimensions(dims: ParcelDimensionsMm, unitSystem: UnitSystem): String {
+    return if (unitSystem == UnitSystem.IMPERIAL_IN_LB) {
         String.format(Locale.US, "%.1f × %.1f × %.1f in", dims.lengthIn, dims.widthIn, dims.heightIn)
     } else {
         String.format(Locale.US, "%.0f × %.0f × %.0f cm", dims.lengthCm, dims.widthCm, dims.heightCm)
     }
+}
 
 private fun assembleWorkbenchUiState(draft: DraftInputs, persisted: PersistedSnapshot): WorkbenchUiState {
     val calibration = PlanarHomographySolver.solveAndMeasure(

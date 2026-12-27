@@ -140,10 +140,8 @@ private fun CalibrateViewportBox(
 ) {
     val context = LocalContext.current
     var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED,
-        )
+        val perm = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
+        mutableStateOf(perm == PackageManager.PERMISSION_GRANTED)
     }
     var cameraUnavailable by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
@@ -489,5 +487,6 @@ private fun DepthSliderRow(
     }
 }
 
-private fun formatDim(inches: Double, cm: Double, isMetric: Boolean): String =
-    if (isMetric) String.format(Locale.US, "%.1f cm", cm) else String.format(Locale.US, "%.2f in", inches)
+private fun formatDim(inches: Double, cm: Double, isMetric: Boolean): String {
+    return if (isMetric) String.format(Locale.US, "%.1f cm", cm) else String.format(Locale.US, "%.2f in", inches)
+}

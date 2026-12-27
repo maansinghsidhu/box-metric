@@ -44,8 +44,8 @@ data class ParcelMeasurementEntity(
     )
 
     companion object {
-        fun fromDomain(record: ParcelMeasurementRecord): ParcelMeasurementEntity =
-            ParcelMeasurementEntity(
+        fun fromDomain(record: ParcelMeasurementRecord): ParcelMeasurementEntity {
+            return ParcelMeasurementEntity(
                 id = record.id,
                 label = record.label,
                 lengthMm = record.lengthMm,
@@ -58,6 +58,7 @@ data class ParcelMeasurementEntity(
                 calibrationSource = record.calibrationSource,
                 createdAtEpochMs = record.createdAtEpochMs,
             )
+        }
     }
 }
 
@@ -206,13 +207,14 @@ abstract class BoxMetricDatabase : RoomDatabase() {
         @Volatile
         private var instance: BoxMetricDatabase? = null
 
-        fun getInstance(context: Context): BoxMetricDatabase =
-            instance ?: synchronized(this) {
+        fun getInstance(context: Context): BoxMetricDatabase {
+            return instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     BoxMetricDatabase::class.java,
                     "boxmetric.db",
                 ).build().also { instance = it }
             }
+        }
     }
 }
