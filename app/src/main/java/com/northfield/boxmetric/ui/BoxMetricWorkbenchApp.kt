@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -74,7 +75,12 @@ fun BoxMetricWorkbenchApp(
     }
 
     if (state.showPaywallSheet) {
-        ModalBottomSheet(onDismissRequest = { viewModel.onAction(WorkbenchAction.SetPaywallVisible(false)) }) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { viewModel.onAction(WorkbenchAction.SetPaywallVisible(false)) },
+            sheetState = sheetState,
+            modifier = Modifier.semantics { testTagsAsResourceId = true },
+        ) {
             Column(
                 modifier = Modifier
                     .semantics { testTagsAsResourceId = true }

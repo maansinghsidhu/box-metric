@@ -9,8 +9,20 @@ appId: com.northfield.boxmetric
 - tapOn:
     id: "btn_header_pro_badge"
 - extendedWaitUntil:
+    visible: "BoxMetric Pro"
+    timeout: 10000
+- takeScreenshot: "03_paywall_sheet"
+- back
+- extendedWaitUntil:
     visible:
+      id: "nav_logbook"
+    timeout: 8000
+- tapOn:
+    id: "nav_logbook"
+- scrollUntilVisible:
+    element:
       id: "btn_plan_yearly"
+    direction: DOWN
     timeout: 10000
 - scrollUntilVisible:
     element:
@@ -19,12 +31,7 @@ appId: com.northfield.boxmetric
     timeout: 10000
 - tapOn:
     id: "switch_pro_preview"
-- takeScreenshot: "03_paywall_pro_preview"
-- back
-- extendedWaitUntil:
-    visible:
-      id: "nav_batch_ai"
-    timeout: 8000
+- takeScreenshot: "03_pro_preview_enabled"
 - tapOn:
     id: "nav_batch_ai"
 - extendedWaitUntil:
