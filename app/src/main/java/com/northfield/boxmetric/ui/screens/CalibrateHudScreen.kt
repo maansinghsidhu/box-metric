@@ -417,13 +417,12 @@ private fun CalibrateReadoutHeader(dimsText: String, bestQuote: CarrierQuote?) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CalibrateActionButtons(onLoadSample: () -> Unit, onLockAndSave: () -> Unit) {
-    FlowRow(
+    Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         OutlinedButton(
             onClick = onLoadSample,

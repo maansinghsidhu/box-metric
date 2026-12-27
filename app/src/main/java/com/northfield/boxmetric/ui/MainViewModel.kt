@@ -112,8 +112,13 @@ data class WorkbenchUiState(
     val trimMm: Double = 38.1,
     val unfoldProgress: Float = 0f,
     val activeDimensions: ParcelDimensionsMm = ParcelDimensionsMm.fromInches(12.0, 9.0, 6.0, 3.0),
-    val carrierQuotes: List<CarrierQuote> = emptyList(),
-    val cutdownAnalysis: CutdownAnalysis? = null,
+    val carrierQuotes: List<CarrierQuote> = CarrierDimWeightEngine.evaluateQuotes(
+        ParcelDimensionsMm.fromInches(12.0, 9.0, 6.0, 3.0),
+    ),
+    val cutdownAnalysis: CutdownAnalysis? = CarrierDimWeightEngine.analyzeCutdown(
+        ParcelDimensionsMm.fromInches(12.0, 9.0, 6.0, 3.0),
+        38.1,
+    ),
     val measurements: List<ParcelMeasurementRecord> = emptyList(),
     val boxPresets: List<BoxPresetRecord> = emptyList(),
     val customCarriers: List<CarrierDivisorProfile> = emptyList(),
@@ -338,9 +343,10 @@ class MainViewModel(
 
     private fun saveCurrentParcel() {
         val state = uiState.value
-        val record = buildMeasurementRecord(state) ?: return
         val dims = state.activeDimensions
-        val best = state.carrierQuotes.firstOrNull() ?: return
+        val quotes = state.carrierQuotes.ifEmpty { CarrierDimWeightEngine.evaluateQuotes(dims) }
+        val best = quotes.first()
+        val record = buildMeasurementRecord(state, best)
         draftState.update {
             it.copy(
                 activeMode = WorkbenchMode.RATES_CUTDOWN,
@@ -460,7 +466,6 @@ private fun applyCalibrationDraft(cur: DraftInputs, action: WorkbenchAction): Dr
         actualWeightGrams = 1814.37,
         trimMm = 50.8,
         parcelLabel = "Sample Carton #204",
-        statusBanner = "Sample parcel loaded onto 85.6×54.0 mm ID-1 reticle",
     )
     WorkbenchAction.ResetReticle -> cur.copy(
         cardCorners = PlanarHomographySolver.defaultCardCorners,
@@ -533,8 +538,10 @@ private fun buildCustomCarrierEntity(action: WorkbenchAction.AddCustomCarrier): 
     )
 }
 
-private fun buildMeasurementRecord(state: WorkbenchUiState): ParcelMeasurementRecord? {
-    val best = state.carrierQuotes.firstOrNull() ?: return null
+private fun buildMeasurementRecord(
+    state: WorkbenchUiState,
+    best: CarrierQuote,
+): ParcelMeasurementRecord {
     val dims = state.activeDimensions
     val cleanLabel = state.parcelLabel.trim().ifBlank { "Parcel ${state.measurements.size + 1}" }
     return ParcelMeasurementRecord(
