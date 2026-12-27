@@ -79,34 +79,15 @@ fun CameraHudViewfinder(
         }
 
         val listener = Runnable {
-            runCatching {
-                val provider = providerFuture.get()
-                if (isDisposed) {
-                    provider.unbindAll()
-                    return@runCatching
-                }
-                boundProvider = provider
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
-                val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .build()
-
-                provider.unbindAll()
-                provider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    capture,
-                )
-                onImageCaptureReady(capture)
-            }.onFailure {
-                if (!isDisposed) {
-                    onImageCaptureReady(null)
-                    onCameraUnavailable()
-                }
-            }
+            bindCameraPreview(
+                providerFuture = providerFuture,
+                isDisposed = { isDisposed },
+                lifecycleOwner = lifecycleOwner,
+                previewView = previewView,
+                onBoundProvider = { boundProvider = it },
+                onImageCaptureReady = onImageCaptureReady,
+                onCameraUnavailable = onCameraUnavailable,
+            )
         }
         providerFuture.addListener(listener, ContextCompat.getMainExecutor(context))
 
@@ -121,6 +102,45 @@ fun CameraHudViewfinder(
         factory = { previewView },
         modifier = modifier.fillMaxSize(),
     )
+}
+
+private fun bindCameraPreview(
+    providerFuture: com.google.common.util.concurrent.ListenableFuture<ProcessCameraProvider>,
+    isDisposed: () -> Boolean,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    previewView: PreviewView,
+    onBoundProvider: (ProcessCameraProvider) -> Unit,
+    onImageCaptureReady: (ImageCapture?) -> Unit,
+    onCameraUnavailable: () -> Unit,
+) {
+    runCatching {
+        val provider = providerFuture.get()
+        if (isDisposed()) {
+            provider.unbindAll()
+        } else {
+            onBoundProvider(provider)
+            val preview = Preview.Builder().build().also {
+                it.surfaceProvider = previewView.surfaceProvider
+            }
+            val capture = ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+
+            provider.unbindAll()
+            provider.bindToLifecycle(
+                lifecycleOwner,
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                preview,
+                capture,
+            )
+            onImageCaptureReady(capture)
+        }
+    }.onFailure {
+        if (!isDisposed()) {
+            onImageCaptureReady(null)
+            onCameraUnavailable()
+        }
+    }
 }
 
 fun captureFrameBitmap(
