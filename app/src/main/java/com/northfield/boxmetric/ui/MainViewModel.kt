@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -340,10 +341,14 @@ class MainViewModel(
         val record = buildMeasurementRecord(state) ?: return
         val dims = state.activeDimensions
         val best = state.carrierQuotes.firstOrNull() ?: return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                database.measurementDao().upsert(ParcelMeasurementEntity.fromDomain(record))
-            }
+        draftState.update {
+            it.copy(
+                activeMode = WorkbenchMode.RATES_CUTDOWN,
+                statusBanner = "Saved '${record.label}' (${best.profile.name} ${best.billableWeightLb} lb)",
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            database.measurementDao().upsert(ParcelMeasurementEntity.fromDomain(record))
             val widgetDim = formatWidgetDimensions(dims, state.preferences.unitSystem)
             val widgetRate = String.format(
                 Locale.US,
@@ -353,12 +358,8 @@ class MainViewModel(
                 best.estimatedCostUsd,
             )
             prefsStore.updateWidgetSnapshot(widgetDim, widgetRate)
-            CarrierRateWidget.refreshAll(appContext)
-            draftState.update {
-                it.copy(
-                    activeMode = WorkbenchMode.RATES_CUTDOWN,
-                    statusBanner = "Saved '${record.label}' (${best.profile.name} ${best.billableWeightLb} lb)",
-                )
+            withTimeoutOrNull(1500L) {
+                CarrierRateWidget.refreshAll(appContext)
             }
         }
     }
