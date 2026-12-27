@@ -1,0 +1,14 @@
+BoxMetric sostituisce i righelli ARCore con un calibratore ottico a 4 angoli (ISO/IEC 7810 ID-1), abbinato a un simulatore interattivo 3D di apertura e riduzione scatole.
+
+Caratteristiche principali:
+• Calibratore ottico con carta di riferimento
+• Matrice peso dimensionale USPS, UPS/FedEx e Intl
+• Simulatore 3D di riduzione scatole
+• Widget Glance e riquadro impostazioni rapide
+• Esportazione specifiche e CSV
+• Imballatore da tavolo Gemini 2.5 Flash (Pro)
+• Ricevuta di imballaggio PDF personalizzata (Pro)
+• Divisori corriere personalizzati (Pro)
+• Sincronizzazione Cloud Firestore (Pro)
+
+Pubblicato da Northfield Software LTD.

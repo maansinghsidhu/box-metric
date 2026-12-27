@@ -1,0 +1,1 @@
+Snap parcel near a standard card to lock exact dimensions and dim weight.

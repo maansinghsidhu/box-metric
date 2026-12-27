@@ -1,0 +1,1 @@
+Inquadra un pacco vicino a una carta per calcolare L×P×A e peso dimensionale.

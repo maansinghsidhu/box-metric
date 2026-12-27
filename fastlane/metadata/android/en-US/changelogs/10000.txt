@@ -1,0 +1,1 @@
+Initial release of BoxMetric: optical parcel card calibration, 3D box cutdown simulator, carrier dim-weight matrix, and Gemini 2.5 Flash AI packing.

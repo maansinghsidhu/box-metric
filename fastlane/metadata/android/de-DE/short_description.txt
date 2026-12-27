@@ -1,0 +1,1 @@
+Paket neben Karte platzieren, um L×B×H und Volumengewicht zu messen.

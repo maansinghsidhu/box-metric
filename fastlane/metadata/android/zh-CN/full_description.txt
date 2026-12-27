@@ -1,0 +1,14 @@
+BoxMetric 用基于 ISO/IEC 7810 ID-1 卡片的 4 角平面单应性光学校准器取代了易漂移的 ARCore 尺子，并配备交互式 3D 等轴纸箱展开与高度修剪裁剪模拟器。
+
+核心功能：
+• CameraX 4角平面单应性卡片校准器
+• USPS (166)、UPS/FedEx (139) 及国际运费矩阵
+• 3D等轴纸箱展开与裁剪高度模拟器
+• 快速设置磁贴与Glance小部件
+• 单包裹文本规格与CSV导出
+• Gemini 2.5 Flash 多模态桌面打包器 (Pro)
+• 品牌化PDF装箱单与 surcharge 审计 (Pro)
+• 自定义承运商协定除数 (Pro)
+• 多设备Google登录 + 云端Firestore同步 (Pro)
+
+由 Northfield Software LTD. 发布。

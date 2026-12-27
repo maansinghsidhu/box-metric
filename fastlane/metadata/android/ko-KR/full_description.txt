@@ -1,0 +1,14 @@
+BoxMetric은 불안정한 ARCore 측정기를 대신하여 ISO/IEC 7810 ID-1 카드 기반의 4코너 평면 호모그래피 광학 보정기와 3D 등각 투영 상자 전개 및 높이 절단 시뮬레이터를 제공합니다.
+
+주요 기능:
+• CameraX 4코너 평면 호모그래피 카드 보정기
+• USPS(166), UPS/FedEx(139) 및 국제 매트릭스
+• 3D 등각 투영 상자 전개 및 높이 절단 시뮬레이터
+• 빠른 설정 타일 및 Glance 위젯
+• 단일 소포 텍스트 사양 및 CSV 수출
+• Gemini 2.5 Flash 멀티모달 테이블 패커 (Pro)
+• 브랜드 PDF 포장 명세서 (Pro)
+• 사용자 정의 운송사 제수 (Pro)
+• 멀티디바이스 Google 로그인 + 클라우드 동기화 (Pro)
+
+Northfield Software LTD에서 발행함.

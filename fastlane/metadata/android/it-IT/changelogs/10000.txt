@@ -1,0 +1,1 @@
+Rilascio iniziale di BoxMetric: calibrazione ottica, simulatore 3D e imballaggio Gemini AI.

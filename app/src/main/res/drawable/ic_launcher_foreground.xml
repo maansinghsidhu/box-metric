@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Isometric parcel box -->
+    <path
+        android:fillColor="#E85D04"
+        android:pathData="M54,24 L78,37 L54,50 L30,37 Z" />
+    <path
+        android:fillColor="#B84400"
+        android:pathData="M30,37 L54,50 L54,78 L30,65 Z" />
+    <path
+        android:fillColor="#0D9488"
+        android:pathData="M78,37 L54,50 L54,78 L78,65 Z" />
+    <!-- Optical reticle corner ticks -->
+    <path
+        android:pathData="M24,33 L24,25 L32,25 M76,25 L84,25 L84,33 M24,75 L24,83 L32,83 M76,83 L84,83 L84,75"
+        android:strokeWidth="3"
+        android:strokeColor="#F6F3EC"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

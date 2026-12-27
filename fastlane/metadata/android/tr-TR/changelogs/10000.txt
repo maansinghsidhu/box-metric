@@ -1,0 +1,1 @@
+BoxMetric ilk sürümü: optik kart kalibrasyonu, 3D kutu kesme simülatörü ve Gemini AI paketleme.

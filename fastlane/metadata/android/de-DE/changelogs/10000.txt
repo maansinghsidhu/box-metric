@@ -1,0 +1,1 @@
+Erstveröffentlichung von BoxMetric: optische Paketkalibrierung, 3D-Kartonkürzung und Gemini AI.

@@ -1,0 +1,1 @@
+Première version de BoxMetric : étalonnage optique, simulateur 3D et emballage Gemini AI.

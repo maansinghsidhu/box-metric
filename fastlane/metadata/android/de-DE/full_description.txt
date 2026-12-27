@@ -1,0 +1,14 @@
+BoxMetric ersetzt ungenaue ARCore-Lineale durch einen optischen 4-Ecken-Kartenkalibrator (ISO/IEC 7810 ID-1) mit interaktivem 3D-Kartonabwicklungs- und Kürzungssimulator.
+
+Hauptmerkmale:
+• Optische Kartenkalibrierung
+• Volumengewichtsmatrix für USPS, UPS/FedEx & Intl
+• 3D-Kartonkürzungssimulator
+• Glance-Widget & Schnelleinstellungskachel
+• CSV-Export
+• Gemini 2.5 Flash Tischpacker (Pro)
+• Gebrandeter PDF-Packzettel (Pro)
+• Benutzerdefinierte Frachtführerdivisoren (Pro)
+• Cloud Firestore Synchronisierung (Pro)
+
+Veröffentlicht von Northfield Software LTD.

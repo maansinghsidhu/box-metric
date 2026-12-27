@@ -1,0 +1,14 @@
+BoxMetric replaces drift-prone ARCore rulers with an offline 4-Corner Planar Homography Card Calibrator calibrated against any ISO/IEC 7810 ID-1 card (85.60 × 53.98 mm), paired with an interactive 3D Isometric Box Unfold & Height-Trim Cutdown Simulator.
+
+Key Features:
+• CameraX 4-Corner Planar Homography Card Calibrator
+• USPS (166), UPS/FedEx (139) & Intl (5000 cm³/kg) Matrix
+• 3D Isometric Unfold & Height-Trim Cutdown Simulator
+• Quick Settings Tile & Glance Widget
+• Single-Parcel Text Spec & CSV Export
+• Gemini 2.5 Flash Multimodal Tabletop Packer (Pro)
+• Branded PDF Packing Slip & Surcharge Audit (Pro)
+• Custom Negotiated Carrier Divisors (Pro)
+• Multi-Device Google Sign-In + Cloud Firestore Sync (Pro)
+
+Published by Northfield Software LTD.
