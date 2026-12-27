@@ -29,10 +29,24 @@ import kotlin.math.sin
 
 private data class Vec3(val x: Double, val y: Double, val z: Double)
 
-/**
- * Interactive 3D Isometric Box Unfold Preview & Height-Trim Cutdown Visualizer.
- * Supports drag-to-orbit azimuth/elevation and smooth 0..1 unfold interpolation into a flat dieline.
- */
+private data class BoxRenderSpec(
+    val halfL: Double,
+    val halfW: Double,
+    val fullH: Double,
+    val trimmedH: Double,
+    val trimMm: Double,
+    val unfold: Double,
+    val project: (Vec3) -> Offset,
+    val isDarkSurface: Boolean,
+)
+
+private data class QuadCorners(
+    val a: Offset,
+    val b: Offset,
+    val c: Offset,
+    val d: Offset,
+)
+
 @Composable
 fun IsometricBoxUnfoldCanvas(
     dimensions: ParcelDimensionsMm,
@@ -61,153 +75,130 @@ fun IsometricBoxUnfoldCanvas(
     ) {
         val maxSpan = max(dimensions.lengthMm, max(dimensions.widthMm, dimensions.heightMm)).coerceAtLeast(50.0)
         val scale = (minOf(size.width, size.height) * 0.46) / maxSpan
-        val halfL = dimensions.lengthMm * 0.5 * scale
-        val halfW = dimensions.widthMm * 0.5 * scale
-        val fullH = dimensions.heightMm * scale
-        val trimmedH = (dimensions.heightMm - trimMm).coerceAtLeast(10.0) * scale
-
         val yawRad = Math.toRadians(yawDeg.toDouble())
         val pitchRad = Math.toRadians(pitchDeg.toDouble())
         val center = Offset(size.width * 0.5f, size.height * 0.62f)
 
-        fun project(p: Vec3): Offset {
-            val rx = p.x * cos(yawRad) - p.z * sin(yawRad)
-            val rz = p.x * sin(yawRad) + p.z * cos(yawRad)
-            val ry = p.y * cos(pitchRad) - rz * sin(pitchRad)
-            return Offset(
-                x = center.x + rx.toFloat(),
-                y = center.y - ry.toFloat(),
-            )
-        }
-
-        val edgeColor = if (isDarkSurface) Color(0xFFECE7DF) else Color(0xFF181C20)
-        val kraftTop = if (isDarkSurface) Color(0xFF333D4B) else Color(0xFFD8C2A2)
-        val kraftFront = if (isDarkSurface) Color(0xFF28303C) else Color(0xFFCBB18B)
-        val kraftSide = if (isDarkSurface) Color(0xFF212832) else Color(0xFFB99D75)
+        val spec = BoxRenderSpec(
+            halfL = dimensions.lengthMm * 0.5 * scale,
+            halfW = dimensions.widthMm * 0.5 * scale,
+            fullH = dimensions.heightMm * scale,
+            trimmedH = (dimensions.heightMm - trimMm).coerceAtLeast(10.0) * scale,
+            trimMm = trimMm,
+            unfold = unfoldProgress.toDouble(),
+            project = { p ->
+                val rx = p.x * cos(yawRad) - p.z * sin(yawRad)
+                val rz = p.x * sin(yawRad) + p.z * cos(yawRad)
+                val ry = p.y * cos(pitchRad) - rz * sin(pitchRad)
+                Offset(center.x + rx.toFloat(), center.y - ry.toFloat())
+            },
+            isDarkSurface = isDarkSurface,
+        )
 
         if (unfoldProgress > 0.08f) {
-            drawUnfoldedDieline(
-                halfL = halfL,
-                halfW = halfW,
-                fullH = fullH,
-                trimmedH = trimmedH,
-                unfold = unfoldProgress.toDouble(),
-                project = ::project,
-                faceColor = kraftFront,
-                edgeColor = edgeColor,
-            )
+            drawUnfoldedDieline(spec)
         } else {
-            // Closed 3D box (0..trimmedH solid carton, trimmedH..fullH cutdown zone)
-            val b0 = project(Vec3(-halfL, 0.0, -halfW))
-            val b1 = project(Vec3(halfL, 0.0, -halfW))
-            val b2 = project(Vec3(halfL, 0.0, halfW))
-            val b3 = project(Vec3(-halfL, 0.0, halfW))
-
-            val m0 = project(Vec3(-halfL, trimmedH, -halfW))
-            val m1 = project(Vec3(halfL, trimmedH, -halfW))
-            val m2 = project(Vec3(halfL, trimmedH, halfW))
-            val m3 = project(Vec3(-halfL, trimmedH, halfW))
-
-            val t0 = project(Vec3(-halfL, fullH, -halfW))
-            val t1 = project(Vec3(halfL, fullH, -halfW))
-            val t2 = project(Vec3(halfL, fullH, halfW))
-            val t3 = project(Vec3(-halfL, fullH, halfW))
-
-            // Base footprint shadow
-            drawQuad(b0, b1, b2, b3, Color.Black.copy(alpha = 0.14f))
-
-            // Left/Front & Right faces up to trimmedH
-            drawQuad(b3, b2, m2, m3, kraftFront)
-            drawQuad(b2, b1, m1, m2, kraftSide)
-            drawQuad(m0, m1, m2, m3, kraftTop)
-
-            // Outer structural edges
-            val stroke = Stroke(width = 2.dp.toPx())
-            drawQuadStroke(b3, b2, m2, m3, edgeColor, stroke)
-            drawQuadStroke(b2, b1, m1, m2, edgeColor, stroke)
-            drawQuadStroke(m0, m1, m2, m3, edgeColor, stroke)
-
-            // Center tape seam on top face
-            val seamStart = Offset((m0.x + m3.x) * 0.5f, (m0.y + m3.y) * 0.5f)
-            val seamEnd = Offset((m1.x + m2.x) * 0.5f, (m1.y + m2.y) * 0.5f)
-            drawLine(
-                color = BrandCaliperTeal,
-                start = seamStart,
-                end = seamEnd,
-                strokeWidth = 3.dp.toPx(),
-            )
-
-            // Cutdown trim crown (if trimMm > 1 mm)
-            if (trimMm > 1.0) {
-                val trimFill = BrandSafetyOrange.copy(alpha = 0.18f)
-                drawQuad(m3, m2, t2, t3, trimFill)
-                drawQuad(m2, m1, t1, t2, trimFill)
-                drawQuad(t0, t1, t2, t3, BrandSafetyOrange.copy(alpha = 0.10f))
-
-                val dashed = Stroke(
-                    width = 2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
-                )
-                drawQuadStroke(t0, t1, t2, t3, BrandSafetyOrange.copy(alpha = 0.7f), dashed)
-                drawLine(BrandSafetyOrange, m3, t3, strokeWidth = 1.5.dp.toPx())
-                drawLine(BrandSafetyOrange, m2, t2, strokeWidth = 1.5.dp.toPx())
-                drawLine(BrandSafetyOrange, m1, t1, strokeWidth = 1.5.dp.toPx())
-
-                // High-visibility score line at trimmedH
-                drawLine(BrandSafetyOrange, m3, m2, strokeWidth = 3.dp.toPx())
-                drawLine(BrandSafetyOrange, m2, m1, strokeWidth = 3.dp.toPx())
-            }
+            drawClosedIsometricBox(spec)
         }
     }
 }
 
-private fun DrawScope.drawUnfoldedDieline(
-    halfL: Double,
-    halfW: Double,
-    fullH: Double,
-    trimmedH: Double,
-    unfold: Double,
-    project: (Vec3) -> Offset,
-    faceColor: Color,
-    edgeColor: Color,
-) {
-    val angle = unfold * (Math.PI / 2.0) // 0 = vertical wall, pi/2 = flat on floor
+private fun DrawScope.drawClosedIsometricBox(spec: BoxRenderSpec) {
+    val edgeColor = if (spec.isDarkSurface) Color(0xFFECE7DF) else Color(0xFF181C20)
+    val kraftTop = if (spec.isDarkSurface) Color(0xFF333D4B) else Color(0xFFD8C2A2)
+    val kraftFront = if (spec.isDarkSurface) Color(0xFF28303C) else Color(0xFFCBB18B)
+    val kraftSide = if (spec.isDarkSurface) Color(0xFF212832) else Color(0xFFB99D75)
+
+    val p = spec.project
+    val b0 = p(Vec3(-spec.halfL, 0.0, -spec.halfW))
+    val b1 = p(Vec3(spec.halfL, 0.0, -spec.halfW))
+    val b2 = p(Vec3(spec.halfL, 0.0, spec.halfW))
+    val b3 = p(Vec3(-spec.halfL, 0.0, spec.halfW))
+
+    val m0 = p(Vec3(-spec.halfL, spec.trimmedH, -spec.halfW))
+    val m1 = p(Vec3(spec.halfL, spec.trimmedH, -spec.halfW))
+    val m2 = p(Vec3(spec.halfL, spec.trimmedH, spec.halfW))
+    val m3 = p(Vec3(-spec.halfL, spec.trimmedH, spec.halfW))
+
+    drawQuad(QuadCorners(b0, b1, b2, b3), Color.Black.copy(alpha = 0.14f))
+    drawQuad(QuadCorners(b3, b2, m2, m3), kraftFront)
+    drawQuad(QuadCorners(b2, b1, m1, m2), kraftSide)
+    drawQuad(QuadCorners(m0, m1, m2, m3), kraftTop)
+
+    val stroke = Stroke(width = 2.dp.toPx())
+    drawQuadStroke(QuadCorners(b3, b2, m2, m3), edgeColor, stroke)
+    drawQuadStroke(QuadCorners(b2, b1, m1, m2), edgeColor, stroke)
+    drawQuadStroke(QuadCorners(m0, m1, m2, m3), edgeColor, stroke)
+
+    val seamStart = Offset((m0.x + m3.x) * 0.5f, (m0.y + m3.y) * 0.5f)
+    val seamEnd = Offset((m1.x + m2.x) * 0.5f, (m1.y + m2.y) * 0.5f)
+    drawLine(color = BrandCaliperTeal, start = seamStart, end = seamEnd, strokeWidth = 3.dp.toPx())
+
+    if (spec.trimMm > 1.0) {
+        drawTrimCrown(spec, QuadCorners(m0, m1, m2, m3))
+    }
+}
+
+private fun DrawScope.drawTrimCrown(spec: BoxRenderSpec, midTop: QuadCorners) {
+    val p = spec.project
+    val t0 = p(Vec3(-spec.halfL, spec.fullH, -spec.halfW))
+    val t1 = p(Vec3(spec.halfL, spec.fullH, -spec.halfW))
+    val t2 = p(Vec3(spec.halfL, spec.fullH, spec.halfW))
+    val t3 = p(Vec3(-spec.halfL, spec.fullH, spec.halfW))
+
+    drawQuad(QuadCorners(midTop.d, midTop.c, t2, t3), BrandSafetyOrange.copy(alpha = 0.18f))
+    drawQuad(QuadCorners(midTop.c, midTop.b, t1, t2), BrandSafetyOrange.copy(alpha = 0.18f))
+    drawQuad(QuadCorners(t0, t1, t2, t3), BrandSafetyOrange.copy(alpha = 0.10f))
+
+    val dashed = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+    drawQuadStroke(QuadCorners(t0, t1, t2, t3), BrandSafetyOrange.copy(alpha = 0.7f), dashed)
+    drawLine(BrandSafetyOrange, midTop.d, t3, strokeWidth = 1.5.dp.toPx())
+    drawLine(BrandSafetyOrange, midTop.c, t2, strokeWidth = 1.5.dp.toPx())
+    drawLine(BrandSafetyOrange, midTop.b, t1, strokeWidth = 1.5.dp.toPx())
+    drawLine(BrandSafetyOrange, midTop.d, midTop.c, strokeWidth = 3.dp.toPx())
+    drawLine(BrandSafetyOrange, midTop.c, midTop.b, strokeWidth = 3.dp.toPx())
+}
+
+private fun DrawScope.drawUnfoldedDieline(spec: BoxRenderSpec) {
+    val edgeColor = if (spec.isDarkSurface) Color(0xFFECE7DF) else Color(0xFF181C20)
+    val faceColor = if (spec.isDarkSurface) Color(0xFF28303C) else Color(0xFFCBB18B)
+    val angle = spec.unfold * (Math.PI / 2.0)
     val cosA = cos(angle)
     val sinA = sin(angle)
 
-    val b0 = project(Vec3(-halfL, 0.0, -halfW))
-    val b1 = project(Vec3(halfL, 0.0, -halfW))
-    val b2 = project(Vec3(halfL, 0.0, halfW))
-    val b3 = project(Vec3(-halfL, 0.0, halfW))
+    val p = spec.project
+    val base = QuadCorners(
+        p(Vec3(-spec.halfL, 0.0, -spec.halfW)),
+        p(Vec3(spec.halfL, 0.0, -spec.halfW)),
+        p(Vec3(spec.halfL, 0.0, spec.halfW)),
+        p(Vec3(-spec.halfL, 0.0, spec.halfW)),
+    )
+    drawQuad(base, faceColor.copy(alpha = 0.9f))
+    drawQuadStroke(base, BrandCaliperTeal, Stroke(width = 2.5.dp.toPx()))
 
-    drawQuad(b0, b1, b2, b3, faceColor.copy(alpha = 0.9f))
-    drawQuadStroke(b0, b1, b2, b3, BrandCaliperTeal, Stroke(width = 2.5.dp.toPx()))
-
-    fun drawWall(
-        pA: Vec3,
-        pB: Vec3,
-        outX: Double,
-        outZ: Double,
-    ) {
-        val hLen = fullH
-        val dy = hLen * cosA
-        val dx = outX * hLen * sinA
-        val dz = outZ * hLen * sinA
-
-        val a = project(pA)
-        val b = project(pB)
-        val c = project(Vec3(pB.x + dx, dy, pB.z + dz))
-        val d = project(Vec3(pA.x + dx, dy, pA.z + dz))
-
-        drawQuad(a, b, c, d, faceColor.copy(alpha = 0.65f))
-        drawQuadStroke(a, b, c, d, edgeColor, Stroke(width = 1.8.dp.toPx()))
-
-        if (trimmedH < fullH - 1.0) {
-            val ty = trimmedH * cosA
-            val tx = outX * trimmedH * sinA
-            val tz = outZ * trimmedH * sinA
-            val s1 = project(Vec3(pA.x + tx, ty, pA.z + tz))
-            val s2 = project(Vec3(pB.x + tx, ty, pB.z + tz))
+    val wallDirs = listOf(
+        Triple(Vec3(-spec.halfL, 0.0, spec.halfW), Vec3(spec.halfL, 0.0, spec.halfW), 0.0 to 1.0),
+        Triple(Vec3(-spec.halfL, 0.0, -spec.halfW), Vec3(spec.halfL, 0.0, -spec.halfW), 0.0 to -1.0),
+        Triple(Vec3(-spec.halfL, 0.0, -spec.halfW), Vec3(-spec.halfL, 0.0, spec.halfW), -1.0 to 0.0),
+        Triple(Vec3(spec.halfL, 0.0, -spec.halfW), Vec3(spec.halfL, 0.0, spec.halfW), 1.0 to 0.0),
+    )
+    wallDirs.forEach { (pA, pB, outVec) ->
+        val (outX, outZ) = outVec
+        val quad = QuadCorners(
+            p(pA),
+            p(pB),
+            p(Vec3(pB.x + outX * spec.fullH * sinA, spec.fullH * cosA, pB.z + outZ * spec.fullH * sinA)),
+            p(Vec3(pA.x + outX * spec.fullH * sinA, spec.fullH * cosA, pA.z + outZ * spec.fullH * sinA)),
+        )
+        drawQuad(quad, faceColor.copy(alpha = 0.65f))
+        drawQuadStroke(quad, edgeColor, Stroke(width = 1.8.dp.toPx()))
+        if (spec.trimmedH < spec.fullH - 1.0) {
+            val s1 = p(
+                Vec3(pA.x + outX * spec.trimmedH * sinA, spec.trimmedH * cosA, pA.z + outZ * spec.trimmedH * sinA),
+            )
+            val s2 = p(
+                Vec3(pB.x + outX * spec.trimmedH * sinA, spec.trimmedH * cosA, pB.z + outZ * spec.trimmedH * sinA),
+            )
             drawLine(
                 color = BrandSafetyOrange,
                 start = s1,
@@ -217,43 +208,25 @@ private fun DrawScope.drawUnfoldedDieline(
             )
         }
     }
-
-    drawWall(Vec3(-halfL, 0.0, halfW), Vec3(halfL, 0.0, halfW), 0.0, 1.0)
-    drawWall(Vec3(-halfL, 0.0, -halfW), Vec3(halfL, 0.0, -halfW), 0.0, -1.0)
-    drawWall(Vec3(-halfL, 0.0, -halfW), Vec3(-halfL, 0.0, halfW), -1.0, 0.0)
-    drawWall(Vec3(halfL, 0.0, -halfW), Vec3(halfL, 0.0, halfW), 1.0, 0.0)
 }
 
-private fun DrawScope.drawQuad(
-    a: Offset,
-    b: Offset,
-    c: Offset,
-    d: Offset,
-    color: Color,
-) {
+private fun DrawScope.drawQuad(quad: QuadCorners, color: Color) {
     val path = Path().apply {
-        moveTo(a.x, a.y)
-        lineTo(b.x, b.y)
-        lineTo(c.x, c.y)
-        lineTo(d.x, d.y)
+        moveTo(quad.a.x, quad.a.y)
+        lineTo(quad.b.x, quad.b.y)
+        lineTo(quad.c.x, quad.c.y)
+        lineTo(quad.d.x, quad.d.y)
         close()
     }
     drawPath(path, color = color)
 }
 
-private fun DrawScope.drawQuadStroke(
-    a: Offset,
-    b: Offset,
-    c: Offset,
-    d: Offset,
-    color: Color,
-    stroke: Stroke,
-) {
+private fun DrawScope.drawQuadStroke(quad: QuadCorners, color: Color, stroke: Stroke) {
     val path = Path().apply {
-        moveTo(a.x, a.y)
-        lineTo(b.x, b.y)
-        lineTo(c.x, c.y)
-        lineTo(d.x, d.y)
+        moveTo(quad.a.x, quad.a.y)
+        lineTo(quad.b.x, quad.b.y)
+        lineTo(quad.c.x, quad.c.y)
+        lineTo(quad.d.x, quad.d.y)
         close()
     }
     drawPath(path, color = color, style = stroke)

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.northfield.boxmetric.R
 import com.northfield.boxmetric.domain.model.AiPackRecommendation
+import com.northfield.boxmetric.domain.model.CarrierDivisorProfile
 import com.northfield.boxmetric.ui.WorkbenchUiState
 import com.northfield.boxmetric.ui.theme.BoxMetricMonoMetricStyle
 import java.util.Locale
@@ -77,10 +78,7 @@ fun BatchAndAiScreen(
             onApplyAiBox = onApplyAiBox,
             onOpenPaywall = onOpenPaywall,
         )
-        BatchMatrixCard(
-            state = state,
-            onToggleBatchItem = onToggleBatchItem,
-        )
+        BatchMatrixCard(state = state, onToggleBatchItem = onToggleBatchItem)
         CustomCarrierProfilesCard(
             state = state,
             onAddCustomCarrier = onAddCustomCarrier,
@@ -110,40 +108,7 @@ private fun AiPackerCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.title_ai_table_packer),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                Surface(
-                    color = if (state.isProActive) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primaryContainer
-                    },
-                    shape = RoundedCornerShape(6.dp),
-                ) {
-                    Text(
-                        text = if (state.isProActive) "PRO ACTIVE" else "PRO",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (state.isProActive) {
-                            MaterialTheme.colorScheme.onSecondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
-            }
-
+            AiPackerHeader(isProActive = state.isProActive)
             OutlinedTextField(
                 value = state.aiItemNotes,
                 onValueChange = onAiNotesChanged,
@@ -153,23 +118,18 @@ private fun AiPackerCard(
                     .fillMaxWidth()
                     .testTag("input_ai_items"),
             )
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.label_fragile_void_fill),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Text(stringResource(R.string.label_fragile_void_fill), style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     checked = state.aiFragileFlag,
                     onCheckedChange = onAiFragileChanged,
                     modifier = Modifier.testTag("switch_ai_fragile"),
                 )
             }
-
             Button(
                 onClick = if (state.isProActive) onRunAiPacker else onOpenPaywall,
                 enabled = !state.aiLoading,
@@ -190,10 +150,43 @@ private fun AiPackerCard(
                     },
                 )
             }
-
             state.aiRecommendation?.let { rec ->
                 AiRecommendationResultBox(rec = rec, onApplyAiBox = onApplyAiBox)
             }
+        }
+    }
+}
+
+@Composable
+private fun AiPackerHeader(isProActive: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.title_ai_table_packer), style = MaterialTheme.typography.titleMedium)
+        }
+        Surface(
+            color = if (isProActive) {
+                MaterialTheme.colorScheme.secondaryContainer
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            },
+            shape = RoundedCornerShape(6.dp),
+        ) {
+            Text(
+                text = if (isProActive) "PRO ACTIVE" else "PRO",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isProActive) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                },
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+            )
         }
     }
 }
@@ -267,16 +260,12 @@ private fun BatchMatrixCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.title_batch_matrix),
-                style = MaterialTheme.typography.titleMedium,
-            )
+            Text(stringResource(R.string.title_batch_matrix), style = MaterialTheme.typography.titleMedium)
             Text(
                 text = stringResource(R.string.desc_batch_matrix),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -296,7 +285,6 @@ private fun BatchMatrixCard(
                     )
                 }
             }
-
             state.batchSummaries.forEachIndexed { idx, summary ->
                 Surface(
                     color = if (idx == 0) {
@@ -317,7 +305,7 @@ private fun BatchMatrixCard(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(summary.carrierName, style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = "${summary.totalBillableLb} lb total · ${summary.oversizedParcelCount} oversized",
+                                text = "${summary.totalBillableLb} lb · ${summary.oversizedParcelCount} oversized",
                                 style = MaterialTheme.typography.labelSmall,
                             )
                         }
@@ -354,47 +342,25 @@ private fun CustomCarrierProfilesCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.title_custom_carriers),
-                style = MaterialTheme.typography.titleMedium,
+            Text(stringResource(R.string.title_custom_carriers), style = MaterialTheme.typography.titleMedium)
+            CustomCarrierInputRow(
+                name = name,
+                divisorText = divisorText,
+                rateText = rateText,
+                onNameChange = { name = it },
+                onDivisorChange = { divisorText = it },
+                onRateChange = { rateText = it },
             )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.label_carrier_name)) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1.4f)
-                        .testTag("input_custom_carrier_name"),
-                )
-                OutlinedTextField(
-                    value = divisorText,
-                    onValueChange = { divisorText = it },
-                    label = { Text(stringResource(R.string.label_divisor)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(0.8f),
-                )
-                OutlinedTextField(
-                    value = rateText,
-                    onValueChange = { rateText = it },
-                    label = { Text("$/lb") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.weight(0.8f),
-                )
-            }
-
             OutlinedButton(
                 onClick = {
                     if (!state.isProActive) {
                         onOpenPaywall()
                     } else {
-                        val div = divisorText.toDoubleOrNull() ?: 194.0
-                        val rate = rateText.toDoubleOrNull() ?: 1.25
-                        onAddCustomCarrier(name, div, rate)
+                        onAddCustomCarrier(
+                            name,
+                            divisorText.toDoubleOrNull() ?: 194.0,
+                            rateText.toDoubleOrNull() ?: 1.25,
+                        )
                         name = ""
                     }
                 },
@@ -413,32 +379,74 @@ private fun CustomCarrierProfilesCard(
                     },
                 )
             }
-
             state.customCarriers.forEach { carrier ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = String.format(
-                            Locale.US,
-                            "%s · Div %.0f · $%.2f/lb",
-                            carrier.name,
-                            carrier.divisorImperial,
-                            carrier.baseRatePerLbUsd,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IconButton(onClick = { onDeleteCustomCarrier(carrier.id) }) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = stringResource(R.string.action_delete),
-                        )
-                    }
-                }
+                CustomCarrierRow(carrier = carrier, onDelete = { onDeleteCustomCarrier(carrier.id) })
             }
+        }
+    }
+}
+
+@Composable
+private fun CustomCarrierInputRow(
+    name: String,
+    divisorText: String,
+    rateText: String,
+    onNameChange: (String) -> Unit,
+    onDivisorChange: (String) -> Unit,
+    onRateChange: (String) -> Unit,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = onNameChange,
+            label = { Text(stringResource(R.string.label_carrier_name)) },
+            singleLine = true,
+            modifier = Modifier
+                .weight(1.4f)
+                .testTag("input_custom_carrier_name"),
+        )
+        OutlinedTextField(
+            value = divisorText,
+            onValueChange = onDivisorChange,
+            label = { Text(stringResource(R.string.label_divisor)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.weight(0.8f),
+        )
+        OutlinedTextField(
+            value = rateText,
+            onValueChange = onRateChange,
+            label = { Text("$/lb") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.weight(0.8f),
+        )
+    }
+}
+
+@Composable
+private fun CustomCarrierRow(
+    carrier: CarrierDivisorProfile,
+    onDelete: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = String.format(
+                Locale.US,
+                "%s · Div %.0f · $%.2f/lb",
+                carrier.name,
+                carrier.divisorImperial,
+                carrier.baseRatePerLbUsd,
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onDelete) {
+            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
         }
     }
 }

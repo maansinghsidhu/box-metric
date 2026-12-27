@@ -44,9 +44,15 @@ class MainActivity : ComponentActivity() {
 
     private fun handleLaunchAction(intent: Intent?) {
         when (intent?.action) {
-            ACTION_MEASURE_PARCEL -> viewModel.setWorkbenchMode(WorkbenchMode.CALIBRATE)
-            ACTION_CUTDOWN_SIM -> viewModel.setWorkbenchMode(WorkbenchMode.RATES_CUTDOWN)
-            ACTION_AI_PACKER -> viewModel.setWorkbenchMode(WorkbenchMode.BATCH_AI)
+            ACTION_MEASURE_PARCEL -> viewModel.onAction(
+                com.northfield.boxmetric.ui.WorkbenchAction.SetMode(WorkbenchMode.CALIBRATE),
+            )
+            ACTION_CUTDOWN_SIM -> viewModel.onAction(
+                com.northfield.boxmetric.ui.WorkbenchAction.SetMode(WorkbenchMode.RATES_CUTDOWN),
+            )
+            ACTION_AI_PACKER -> viewModel.onAction(
+                com.northfield.boxmetric.ui.WorkbenchAction.SetMode(WorkbenchMode.BATCH_AI),
+            )
         }
     }
 

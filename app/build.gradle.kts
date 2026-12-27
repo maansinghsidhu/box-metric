@@ -107,6 +107,13 @@ android {
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
+            all {
+                it.systemProperty(
+                    "robolectric.dependency.repo.url",
+                    System.getenv("ROBOLECTRIC_DEPENDENCY_REPO_URL")
+                        ?: "https://maven-central.storage-download.googleapis.com/maven2",
+                )
+            }
         }
     }
 

@@ -3,18 +3,15 @@ package com.northfield.boxmetric.ui
 import android.app.Activity
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
-import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.northfield.boxmetric.data.ai.GeminiPackerService
 import com.northfield.boxmetric.data.billing.BillingUiState
 import com.northfield.boxmetric.data.billing.PlayBillingManager
 import com.northfield.boxmetric.data.billing.ProPlanType
-import com.northfield.boxmetric.data.export.PackingSlipPdfWriter
+import com.northfield.boxmetric.data.export.ParcelIoCoordinator
 import com.northfield.boxmetric.data.local.BoxMetricDatabase
 import com.northfield.boxmetric.data.local.BoxPresetEntity
 import com.northfield.boxmetric.data.local.CustomCarrierEntity
@@ -24,8 +21,6 @@ import com.northfield.boxmetric.data.local.UserPreferences
 import com.northfield.boxmetric.data.remote.CloudAccountState
 import com.northfield.boxmetric.data.remote.CloudSyncRepository
 import com.northfield.boxmetric.domain.calc.CarrierDimWeightEngine
-import com.northfield.boxmetric.domain.export.ParcelBackupBundle
-import com.northfield.boxmetric.domain.export.ParcelExportCodec
 import com.northfield.boxmetric.domain.math.PlanarHomographySolver
 import com.northfield.boxmetric.domain.model.AiPackRecommendation
 import com.northfield.boxmetric.domain.model.BatchParcelSummary
@@ -48,7 +43,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,6 +55,47 @@ enum class WorkbenchMode {
     LOGBOOK,
 }
 
+sealed interface WorkbenchAction {
+    data class SetMode(val mode: WorkbenchMode) : WorkbenchAction
+    data class MoveCardCorner(val index: Int, val point: NormalizedPoint) : WorkbenchAction
+    data class MoveParcelCorner(val index: Int, val point: NormalizedPoint) : WorkbenchAction
+    data object LoadSampleCalibration : WorkbenchAction
+    data object ResetReticle : WorkbenchAction
+    data class SetFrozenPhoto(val bitmap: Bitmap?) : WorkbenchAction
+    data class LoadPhotoUri(val uri: Uri) : WorkbenchAction
+    data class SetParcelLabel(val label: String) : WorkbenchAction
+    data class SetHeightMm(val mm: Double) : WorkbenchAction
+    data class SetActualWeightGrams(val grams: Double) : WorkbenchAction
+    data class SetTrimMm(val mm: Double) : WorkbenchAction
+    data class SetUnfoldProgress(val progress: Float) : WorkbenchAction
+    data object LockAndSaveParcel : WorkbenchAction
+    data object ToggleUnitSystem : WorkbenchAction
+    data class SetDynamicColor(val enabled: Boolean) : WorkbenchAction
+    data class SetProPreview(val enabled: Boolean) : WorkbenchAction
+    data class SetPaywallVisible(val visible: Boolean) : WorkbenchAction
+    data class LaunchPlan(val activity: Activity, val plan: ProPlanType) : WorkbenchAction
+    data object RestorePurchases : WorkbenchAction
+    data class SetAiNotes(val notes: String) : WorkbenchAction
+    data class SetAiFragile(val fragile: Boolean) : WorkbenchAction
+    data object RunAiPacker : WorkbenchAction
+    data class ApplyAiBox(val recommendation: AiPackRecommendation) : WorkbenchAction
+    data class ToggleBatchItem(val id: String) : WorkbenchAction
+    data class AddCustomCarrier(val name: String, val divisor: Double, val ratePerLb: Double) : WorkbenchAction
+    data class DeleteCustomCarrier(val id: String) : WorkbenchAction
+    data class SetLogbookSearch(val query: String) : WorkbenchAction
+    data class RequestDeleteMeasurement(val id: String?) : WorkbenchAction
+    data object ConfirmDeleteMeasurement : WorkbenchAction
+    data class ShareTextSpec(val context: Context) : WorkbenchAction
+    data class ExportCsv(val context: Context, val singleActiveOnly: Boolean) : WorkbenchAction
+    data class ExportPdf(val context: Context) : WorkbenchAction
+    data class ExportJsonBackup(val context: Context) : WorkbenchAction
+    data class ImportJsonBackup(val uri: Uri) : WorkbenchAction
+    data class SignInGoogle(val activityContext: Context, val webClientId: String) : WorkbenchAction
+    data object SignOutCloud : WorkbenchAction
+    data object SyncNowToCloud : WorkbenchAction
+    data object DismissBanner : WorkbenchAction
+}
+
 data class WorkbenchUiState(
     val activeMode: WorkbenchMode = WorkbenchMode.CALIBRATE,
     val preferences: UserPreferences = UserPreferences(),
@@ -71,9 +106,9 @@ data class WorkbenchUiState(
         PlanarHomographySolver.defaultParcelCorners,
     ),
     val parcelLabel: String = "Parcel #101",
-    val heightMm: Double = 152.4, // 6.0 in
-    val actualWeightGrams: Double = 1360.78, // 3.0 lb
-    val trimMm: Double = 38.1, // 1.5 in cutdown preview
+    val heightMm: Double = 152.4,
+    val actualWeightGrams: Double = 1360.78,
+    val trimMm: Double = 38.1,
     val unfoldProgress: Float = 0f,
     val activeDimensions: ParcelDimensionsMm = ParcelDimensionsMm.fromInches(12.0, 9.0, 6.0, 3.0),
     val carrierQuotes: List<CarrierQuote> = emptyList(),
@@ -97,6 +132,36 @@ data class WorkbenchUiState(
     val statusBanner: String? = null,
 )
 
+private data class DraftInputs(
+    val activeMode: WorkbenchMode = WorkbenchMode.CALIBRATE,
+    val cardCorners: List<NormalizedPoint> = PlanarHomographySolver.defaultCardCorners,
+    val parcelCorners: List<NormalizedPoint> = PlanarHomographySolver.defaultParcelCorners,
+    val parcelLabel: String = "Parcel #101",
+    val heightMm: Double = 152.4,
+    val actualWeightGrams: Double = 1360.78,
+    val trimMm: Double = 38.1,
+    val unfoldProgress: Float = 0f,
+    val selectedBatchIds: Set<String> = emptySet(),
+    val frozenPhoto: Bitmap? = null,
+    val aiItemNotes: String = "2 ceramic mugs and kraft paper roll",
+    val aiFragileFlag: Boolean = true,
+    val aiLoading: Boolean = false,
+    val aiRecommendation: AiPackRecommendation? = null,
+    val cloudAccount: CloudAccountState = CloudAccountState(),
+    val logbookSearchQuery: String = "",
+    val showPaywallSheet: Boolean = false,
+    val pendingDeleteId: String? = null,
+    val statusBanner: String? = null,
+)
+
+private data class PersistedSnapshot(
+    val prefs: UserPreferences,
+    val measurements: List<ParcelMeasurementRecord>,
+    val presets: List<BoxPresetRecord>,
+    val customCarriers: List<CarrierDivisorProfile>,
+    val billing: BillingUiState,
+)
+
 class MainViewModel(
     application: Application,
 ) : AndroidViewModel(application) {
@@ -106,39 +171,8 @@ class MainViewModel(
     private val billingManager = PlayBillingManager(appContext)
     private val aiPackerService = GeminiPackerService(appContext)
     private val cloudSync = CloudSyncRepository(appContext)
-
+    private val ioCoordinator = ParcelIoCoordinator(appContext)
     private val draftState = MutableStateFlow(DraftInputs())
-
-    private data class DraftInputs(
-        val activeMode: WorkbenchMode = WorkbenchMode.CALIBRATE,
-        val cardCorners: List<NormalizedPoint> = PlanarHomographySolver.defaultCardCorners,
-        val parcelCorners: List<NormalizedPoint> = PlanarHomographySolver.defaultParcelCorners,
-        val parcelLabel: String = "Parcel #101",
-        val heightMm: Double = 152.4,
-        val actualWeightGrams: Double = 1360.78,
-        val trimMm: Double = 38.1,
-        val unfoldProgress: Float = 0f,
-        val selectedBatchIds: Set<String> = emptySet(),
-        val frozenPhoto: Bitmap? = null,
-        val aiItemNotes: String = "2 ceramic mugs and kraft paper roll",
-        val aiFragileFlag: Boolean = true,
-        val aiLoading: Boolean = false,
-        val aiRecommendation: AiPackRecommendation? = null,
-        val cloudAccount: CloudAccountState = CloudAccountState(),
-        val logbookSearchQuery: String = "",
-        val showPaywallSheet: Boolean = false,
-        val pendingDeleteId: String? = null,
-        val statusBanner: String? = null,
-        val viewportAspectRatio: Double = 0.75,
-    )
-
-    private data class PersistedSnapshot(
-        val prefs: UserPreferences,
-        val measurements: List<ParcelMeasurementRecord>,
-        val presets: List<BoxPresetRecord>,
-        val customCarriers: List<CarrierDivisorProfile>,
-        val billing: BillingUiState,
-    )
 
     private val persistedFlow = combine(
         prefsStore.preferencesFlow,
@@ -156,80 +190,8 @@ class MainViewModel(
         )
     }
 
-    val uiState: StateFlow<WorkbenchUiState> = combine(
-        draftState,
-        persistedFlow,
-    ) { draft, persisted ->
-        val calibration = PlanarHomographySolver.solveAndMeasure(
-            cardCorners = draft.cardCorners,
-            parcelCorners = draft.parcelCorners,
-            viewportAspectRatio = draft.viewportAspectRatio,
-        )
-        val lengthMm = if (calibration.isValid) calibration.parcelLengthMm else 304.8
-        val widthMm = if (calibration.isValid) calibration.parcelWidthMm else 228.6
-        val activeDims = ParcelDimensionsMm(
-            lengthMm = lengthMm,
-            widthMm = widthMm,
-            heightMm = draft.heightMm,
-            actualWeightGrams = draft.actualWeightGrams,
-        ).sanitized()
-
-        val isPro = persisted.billing.isPlayProActive || persisted.prefs.debugProPreviewEnabled
-        val allCarriers = if (isPro) {
-            CarrierDimWeightEngine.defaultCarriers + persisted.customCarriers
-        } else {
-            CarrierDimWeightEngine.defaultCarriers
-        }
-        val quotes = CarrierDimWeightEngine.evaluateQuotes(activeDims, allCarriers)
-        val cutdown = CarrierDimWeightEngine.analyzeCutdown(activeDims, draft.trimMm, allCarriers)
-
-        val selectedParcels = mutableListOf<ParcelDimensionsMm>()
-        persisted.measurements.filter { it.id in draft.selectedBatchIds }.forEach {
-            selectedParcels += it.toDimensions()
-        }
-        persisted.presets.filter { it.id in draft.selectedBatchIds }.forEach {
-            selectedParcels += ParcelDimensionsMm(it.lengthMm, it.widthMm, it.heightMm, it.tareWeightGrams)
-        }
-        if (selectedParcels.isEmpty()) {
-            selectedParcels += activeDims
-            persisted.presets.take(2).forEach {
-                selectedParcels += ParcelDimensionsMm(it.lengthMm, it.widthMm, it.heightMm, it.tareWeightGrams)
-            }
-        }
-        val batchSummaries = CarrierDimWeightEngine.compareBatch(selectedParcels, allCarriers)
-
-        WorkbenchUiState(
-            activeMode = draft.activeMode,
-            preferences = persisted.prefs,
-            cardCorners = draft.cardCorners,
-            parcelCorners = draft.parcelCorners,
-            calibration = calibration,
-            parcelLabel = draft.parcelLabel,
-            heightMm = draft.heightMm,
-            actualWeightGrams = draft.actualWeightGrams,
-            trimMm = draft.trimMm,
-            unfoldProgress = draft.unfoldProgress,
-            activeDimensions = activeDims,
-            carrierQuotes = quotes,
-            cutdownAnalysis = cutdown,
-            measurements = persisted.measurements,
-            boxPresets = persisted.presets,
-            customCarriers = persisted.customCarriers,
-            selectedBatchIds = draft.selectedBatchIds,
-            batchSummaries = batchSummaries,
-            frozenPhoto = draft.frozenPhoto,
-            aiItemNotes = draft.aiItemNotes,
-            aiFragileFlag = draft.aiFragileFlag,
-            aiLoading = draft.aiLoading,
-            aiRecommendation = draft.aiRecommendation,
-            billing = persisted.billing,
-            isProActive = isPro,
-            cloudAccount = draft.cloudAccount,
-            logbookSearchQuery = draft.logbookSearchQuery,
-            showPaywallSheet = draft.showPaywallSheet,
-            pendingDeleteId = draft.pendingDeleteId,
-            statusBanner = draft.statusBanner,
-        )
+    val uiState: StateFlow<WorkbenchUiState> = combine(draftState, persistedFlow) { draft, persisted ->
+        assembleWorkbenchUiState(draft, persisted)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -239,48 +201,7 @@ class MainViewModel(
     init {
         billingManager.connectAndRefresh()
         draftState.update { it.copy(cloudAccount = cloudSync.currentAccountState()) }
-        seedStarterBoxPresetsIfEmpty()
-    }
-
-    private fun seedStarterBoxPresetsIfEmpty() {
-        viewModelScope.launch(Dispatchers.IO) {
-            val existing = database.boxPresetDao().getAllOnce()
-            if (existing.isEmpty()) {
-                val starters = listOf(
-                    BoxPresetEntity(
-                        id = "preset-rsc-10x8x6",
-                        skuCode = "RSC-1086",
-                        name = "10 × 8 × 6\" Mailer",
-                        lengthMm = 254.0,
-                        widthMm = 203.2,
-                        heightMm = 152.4,
-                        tareWeightGrams = 210.0,
-                        unitCostUsd = 0.82,
-                    ),
-                    BoxPresetEntity(
-                        id = "preset-rsc-12x9x4",
-                        skuCode = "RSC-1294",
-                        name = "12 × 9 × 4\" Bookfold",
-                        lengthMm = 304.8,
-                        widthMm = 228.6,
-                        heightMm = 101.6,
-                        tareWeightGrams = 240.0,
-                        unitCostUsd = 0.96,
-                    ),
-                    BoxPresetEntity(
-                        id = "preset-rsc-16x12x8",
-                        skuCode = "RSC-16128",
-                        name = "16 × 12 × 8\" Freight",
-                        lengthMm = 406.4,
-                        widthMm = 304.8,
-                        heightMm = 203.2,
-                        tareWeightGrams = 430.0,
-                        unitCostUsd = 1.65,
-                    ),
-                )
-                database.boxPresetDao().upsertAll(starters)
-            }
-        }
+        viewModelScope.launch(Dispatchers.IO) { seedInitialPresets(database) }
     }
 
     fun onResumeLifecycle() {
@@ -288,120 +209,161 @@ class MainViewModel(
         draftState.update { it.copy(cloudAccount = cloudSync.currentAccountState()) }
     }
 
-    fun setWorkbenchMode(mode: WorkbenchMode) {
-        draftState.update { it.copy(activeMode = mode) }
-    }
-
-    fun updateCardCorner(index: Int, point: NormalizedPoint) {
-        draftState.update { current ->
-            val mutable = current.cardCorners.toMutableList()
-            if (index in mutable.indices) mutable[index] = point
-            current.copy(cardCorners = mutable)
+    fun onAction(action: WorkbenchAction) {
+        val pureDraftUpdate = applyPureDraftAction(draftState.value, action)
+        if (pureDraftUpdate != null) {
+            draftState.value = pureDraftUpdate
+            return
+        }
+        when (action) {
+            WorkbenchAction.LockAndSaveParcel -> saveCurrentParcel()
+            WorkbenchAction.RunAiPacker -> runAiPacker()
+            is WorkbenchAction.ImportJsonBackup -> importBackup(action.uri)
+            WorkbenchAction.SyncNowToCloud -> syncToCloud()
+            else -> dispatchSideEffectAction(action)
         }
     }
 
-    fun updateParcelCorner(index: Int, point: NormalizedPoint) {
-        draftState.update { current ->
-            val mutable = current.parcelCorners.toMutableList()
-            if (index in mutable.indices) mutable[index] = point
-            current.copy(parcelCorners = mutable)
-        }
-    }
-
-    fun loadSampleParcelCalibration() {
-        draftState.update {
-            it.copy(
-                cardCorners = listOf(
-                    NormalizedPoint(0.14f, 0.65f),
-                    NormalizedPoint(0.32f, 0.65f),
-                    NormalizedPoint(0.32f, 0.76f),
-                    NormalizedPoint(0.14f, 0.76f),
-                ),
-                parcelCorners = listOf(
-                    NormalizedPoint(0.38f, 0.22f),
-                    NormalizedPoint(0.88f, 0.22f),
-                    NormalizedPoint(0.88f, 0.66f),
-                    NormalizedPoint(0.38f, 0.66f),
-                ),
-                heightMm = 177.8,
-                actualWeightGrams = 1814.37,
-                trimMm = 50.8,
-                parcelLabel = "Sample Carton #204",
-                statusBanner = "Sample parcel loaded onto 85.6×54.0 mm ID-1 reticle",
-            )
-        }
-    }
-
-    fun resetCalibrationReticle() {
-        draftState.update {
-            it.copy(
-                cardCorners = PlanarHomographySolver.defaultCardCorners,
-                parcelCorners = PlanarHomographySolver.defaultParcelCorners,
-                frozenPhoto = null,
-                statusBanner = "Calibration reticle reset",
-            )
-        }
-    }
-
-    fun setFrozenPhoto(bitmap: Bitmap?) {
-        draftState.update { it.copy(frozenPhoto = bitmap) }
-    }
-
-    fun loadPhotoFromUri(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val bmp = runCatching {
-                appContext.contentResolver.openInputStream(uri)?.use { stream ->
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                    BitmapFactory.decodeStream(stream, null, opts)
-                }
-            }.getOrNull()
-            draftState.update {
-                if (bmp != null) {
-                    it.copy(frozenPhoto = bmp, statusBanner = "Photo locked in calibration HUD")
-                } else {
-                    it.copy(statusBanner = "Could not decode selected photo")
+    private fun dispatchSideEffectAction(action: WorkbenchAction) {
+        when (action) {
+            is WorkbenchAction.LoadPhotoUri -> viewModelScope.launch {
+                val bmp = ioCoordinator.decodeBitmapFromUri(action.uri)
+                draftState.update {
+                    it.copy(
+                        frozenPhoto = bmp ?: it.frozenPhoto,
+                        statusBanner = if (bmp != null) "Photo locked in HUD" else "Could not decode photo",
+                    )
                 }
             }
+            WorkbenchAction.ToggleUnitSystem -> viewModelScope.launch {
+                val next = if (uiState.value.preferences.unitSystem == UnitSystem.IMPERIAL_IN_LB) {
+                    UnitSystem.METRIC_CM_KG
+                } else {
+                    UnitSystem.IMPERIAL_IN_LB
+                }
+                prefsStore.setUnitSystem(next)
+            }
+            is WorkbenchAction.SetDynamicColor -> viewModelScope.launch {
+                prefsStore.setDynamicColorEnabled(action.enabled)
+            }
+            is WorkbenchAction.SetProPreview -> viewModelScope.launch {
+                prefsStore.setDebugProPreviewEnabled(action.enabled)
+                draftState.update {
+                    it.copy(statusBanner = if (action.enabled) "Pro Preview enabled" else "Free tier active")
+                }
+            }
+            is WorkbenchAction.LaunchPlan -> billingManager.launchPurchase(action.activity, action.plan)
+            WorkbenchAction.RestorePurchases -> billingManager.restorePurchases()
+            is WorkbenchAction.AddCustomCarrier -> insertCustomCarrier(action)
+            is WorkbenchAction.DeleteCustomCarrier -> viewModelScope.launch(Dispatchers.IO) {
+                database.customCarrierDao().deleteById(action.id)
+            }
+            WorkbenchAction.ConfirmDeleteMeasurement -> viewModelScope.launch(Dispatchers.IO) {
+                val id = draftState.value.pendingDeleteId ?: return@launch
+                database.measurementDao().deleteById(id)
+                draftState.update { it.copy(pendingDeleteId = null, statusBanner = "Measurement deleted") }
+            }
+            is WorkbenchAction.ShareTextSpec -> ioCoordinator.shareTextSpec(action.context, uiState.value)
+            is WorkbenchAction.ExportCsv -> exportCsvRows(action.context, action.singleActiveOnly)
+            is WorkbenchAction.ExportPdf -> exportPdfSlip(action.context)
+            is WorkbenchAction.ExportJsonBackup -> viewModelScope.launch {
+                ioCoordinator.exportBackupJson(action.context, uiState.value)
+                draftState.update { it.copy(statusBanner = "JSON backup ready") }
+            }
+            is WorkbenchAction.SignInGoogle -> viewModelScope.launch {
+                cloudSync.signInWithGoogle(action.activityContext, action.webClientId)
+                    .onSuccess { acc ->
+                        draftState.update { it.copy(cloudAccount = acc, statusBanner = acc.statusMessage) }
+                    }
+                    .onFailure { err ->
+                        draftState.update {
+                            it.copy(statusBanner = "Sign-in unavailable: ${err.message ?: "offline"}")
+                        }
+                    }
+            }
+            WorkbenchAction.SignOutCloud -> {
+                cloudSync.signOut()
+                draftState.update {
+                    it.copy(cloudAccount = cloudSync.currentAccountState(), statusBanner = "Signed out")
+                }
+            }
+            else -> Unit
         }
     }
 
-    fun setParcelLabel(label: String) {
-        draftState.update { it.copy(parcelLabel = label.take(64)) }
+    private fun insertCustomCarrier(action: WorkbenchAction.AddCustomCarrier) {
+        if (!uiState.value.isProActive) {
+            draftState.update { it.copy(showPaywallSheet = true) }
+            return
+        }
+        val cleanName = action.name.trim().take(48)
+        if (cleanName.isBlank()) return
+        val safeDiv = action.divisor.coerceIn(50.0, 400.0)
+        val entity = CustomCarrierEntity(
+            id = "custom-${UUID.randomUUID()}",
+            name = cleanName,
+            divisorImperial = safeDiv,
+            divisorMetric = safeDiv * 36.0,
+            maxLengthPlusGirthIn = 165.0,
+            oversizeThresholdIn = 130.0,
+            baseRatePerLbUsd = action.ratePerLb.coerceIn(0.25, 25.0),
+            oversizeSurchargeUsd = 20.0,
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            database.customCarrierDao().upsert(entity)
+            draftState.update { it.copy(statusBanner = "Added custom carrier '$cleanName'") }
+        }
     }
 
-    fun setHeightMm(mm: Double) {
-        val clamped = mm.coerceIn(ParcelDimensionsMm.MIN_DIM_MM, 1200.0)
-        draftState.update { current ->
-            val maxTrim = (clamped - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
-            current.copy(
-                heightMm = clamped,
-                trimMm = current.trimMm.coerceAtMost(maxTrim),
+    private fun exportCsvRows(context: Context, singleActiveOnly: Boolean) {
+        val state = uiState.value
+        val rows = if (singleActiveOnly) {
+            val best = state.carrierQuotes.firstOrNull()
+            listOf(
+                ParcelMeasurementRecord(
+                    id = "active",
+                    label = state.parcelLabel,
+                    lengthMm = state.activeDimensions.lengthMm,
+                    widthMm = state.activeDimensions.widthMm,
+                    heightMm = state.activeDimensions.heightMm,
+                    actualWeightGrams = state.activeDimensions.actualWeightGrams,
+                    bestCarrierName = best?.profile?.name ?: "USPS",
+                    billableWeightLb = best?.billableWeightLb ?: 1,
+                    estimatedSavingsUsd = state.cutdownAnalysis?.estimatedSavingsUsd ?: 0.0,
+                    calibrationSource = "Live HUD",
+                    createdAtEpochMs = System.currentTimeMillis(),
+                ),
             )
+        } else {
+            state.measurements
+        }
+        if (rows.isEmpty()) {
+            draftState.update { it.copy(statusBanner = "Save a parcel first to export CSV") }
+            return
+        }
+        viewModelScope.launch {
+            ioCoordinator.exportCsv(context, rows)
+            draftState.update { it.copy(statusBanner = "CSV exported (${rows.size} rows)") }
         }
     }
 
-    fun setActualWeightGrams(grams: Double) {
-        draftState.update { it.copy(actualWeightGrams = grams.coerceIn(50.0, 50_000.0)) }
-    }
-
-    fun setTrimMm(mm: Double) {
-        draftState.update { current ->
-            val maxTrim = (current.heightMm - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
-            current.copy(trimMm = mm.coerceIn(0.0, maxTrim))
+    private fun exportPdfSlip(context: Context) {
+        val state = uiState.value
+        if (!state.isProActive) {
+            draftState.update { it.copy(showPaywallSheet = true) }
+            return
+        }
+        viewModelScope.launch {
+            ioCoordinator.exportPdfSlip(context, state)
+            draftState.update { it.copy(statusBanner = "Branded PDF packing slip generated") }
         }
     }
 
-    fun setUnfoldProgress(progress: Float) {
-        draftState.update { it.copy(unfoldProgress = progress.coerceIn(0f, 1f)) }
-    }
-
-    fun lockAndSaveCurrentParcel() {
+    private fun saveCurrentParcel() {
         val state = uiState.value
         val dims = state.activeDimensions
         val best = state.carrierQuotes.firstOrNull() ?: return
-        val cutSavings = state.cutdownAnalysis?.estimatedSavingsUsd ?: 0.0
         val cleanLabel = state.parcelLabel.trim().ifBlank { "Parcel ${state.measurements.size + 1}" }
-
         val record = ParcelMeasurementRecord(
             id = UUID.randomUUID().toString(),
             label = cleanLabel,
@@ -411,11 +373,10 @@ class MainViewModel(
             actualWeightGrams = dims.actualWeightGrams,
             bestCarrierName = best.profile.name,
             billableWeightLb = best.billableWeightLb,
-            estimatedSavingsUsd = cutSavings,
+            estimatedSavingsUsd = state.cutdownAnalysis?.estimatedSavingsUsd ?: 0.0,
             calibrationSource = if (state.calibration.isValid) "ID-1 Homography" else "Manual HUD",
             createdAtEpochMs = System.currentTimeMillis(),
         )
-
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 database.measurementDao().upsert(ParcelMeasurementEntity.fromDomain(record))
@@ -443,58 +404,7 @@ class MainViewModel(
         }
     }
 
-    fun toggleUnitSystem() {
-        val current = uiState.value.preferences.unitSystem
-        val next = if (current == UnitSystem.IMPERIAL_IN_LB) {
-            UnitSystem.METRIC_CM_KG
-        } else {
-            UnitSystem.IMPERIAL_IN_LB
-        }
-        viewModelScope.launch {
-            prefsStore.setUnitSystem(next)
-        }
-    }
-
-    fun setDynamicColorEnabled(enabled: Boolean) {
-        viewModelScope.launch { prefsStore.setDynamicColorEnabled(enabled) }
-    }
-
-    fun setDebugProPreviewEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            prefsStore.setDebugProPreviewEnabled(enabled)
-            draftState.update {
-                it.copy(
-                    statusBanner = if (enabled) {
-                        "Pro Preview enabled for local & E2E verification"
-                    } else {
-                        "Switched back to Free tier"
-                    },
-                )
-            }
-        }
-    }
-
-    fun setShowPaywallSheet(show: Boolean) {
-        draftState.update { it.copy(showPaywallSheet = show) }
-    }
-
-    fun launchProPurchase(activity: Activity, plan: ProPlanType) {
-        billingManager.launchPurchase(activity, plan)
-    }
-
-    fun restorePurchases() {
-        billingManager.restorePurchases()
-    }
-
-    fun setAiItemNotes(notes: String) {
-        draftState.update { it.copy(aiItemNotes = notes.take(240)) }
-    }
-
-    fun setAiFragileFlag(fragile: Boolean) {
-        draftState.update { it.copy(aiFragileFlag = fragile) }
-    }
-
-    fun runAiPacker() {
+    private fun runAiPacker() {
         val state = uiState.value
         if (!state.isProActive) {
             draftState.update { it.copy(showPaywallSheet = true) }
@@ -502,11 +412,7 @@ class MainViewModel(
         }
         draftState.update { it.copy(aiLoading = true) }
         viewModelScope.launch {
-            val rec = aiPackerService.recommendPackaging(
-                itemNotes = state.aiItemNotes,
-                isFragile = state.aiFragileFlag,
-                photoBitmap = state.frozenPhoto,
-            )
+            val rec = aiPackerService.recommendPackaging(state.aiItemNotes, state.aiFragileFlag, state.frozenPhoto)
             draftState.update {
                 it.copy(
                     aiLoading = false,
@@ -521,203 +427,17 @@ class MainViewModel(
         }
     }
 
-    fun applyAiRecommendationToWorkbench(rec: AiPackRecommendation) {
-        val newDims = ParcelDimensionsMm.fromInches(rec.boxLengthIn, rec.boxWidthIn, rec.boxHeightIn, 2.5)
-        draftState.update {
-            it.copy(
-                heightMm = newDims.heightMm,
-                actualWeightGrams = newDims.actualWeightGrams,
-                parcelLabel = rec.recommendedBoxName.take(40),
-                activeMode = WorkbenchMode.RATES_CUTDOWN,
-                statusBanner = "Loaded AI box '${rec.recommendedBoxName}' into 3D Workbench",
-            )
-        }
-    }
-
-    fun toggleBatchItem(id: String) {
-        draftState.update { current ->
-            val next = current.selectedBatchIds.toMutableSet()
-            if (!next.add(id)) next.remove(id)
-            current.copy(selectedBatchIds = next)
-        }
-    }
-
-    fun addCustomCarrier(
-        name: String,
-        divisorImperial: Double,
-        ratePerLbUsd: Double,
-    ) {
-        val state = uiState.value
-        if (!state.isProActive) {
-            draftState.update { it.copy(showPaywallSheet = true) }
-            return
-        }
-        val cleanName = name.trim().take(48)
-        if (cleanName.isBlank()) return
-        val safeDiv = divisorImperial.coerceIn(50.0, 400.0)
-        val safeRate = ratePerLbUsd.coerceIn(0.25, 25.0)
-        val entity = CustomCarrierEntity(
-            id = "custom-${UUID.randomUUID()}",
-            name = cleanName,
-            divisorImperial = safeDiv,
-            divisorMetric = safeDiv * 36.0,
-            maxLengthPlusGirthIn = 165.0,
-            oversizeThresholdIn = 130.0,
-            baseRatePerLbUsd = safeRate,
-            oversizeSurchargeUsd = 20.0,
-        )
-        viewModelScope.launch(Dispatchers.IO) {
-            database.customCarrierDao().upsert(entity)
-            draftState.update { it.copy(statusBanner = "Added custom carrier '$cleanName'") }
-        }
-    }
-
-    fun deleteCustomCarrier(id: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            database.customCarrierDao().deleteById(id)
-        }
-    }
-
-    fun setLogbookSearchQuery(query: String) {
-        draftState.update { it.copy(logbookSearchQuery = query.take(64)) }
-    }
-
-    fun requestDeleteMeasurement(id: String?) {
-        draftState.update { it.copy(pendingDeleteId = id) }
-    }
-
-    fun confirmDeleteMeasurement() {
-        val id = draftState.value.pendingDeleteId ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            database.measurementDao().deleteById(id)
-            draftState.update { it.copy(pendingDeleteId = null, statusBanner = "Measurement deleted") }
-        }
-    }
-
-    fun shareSingleTextQuote(context: Context) {
-        val state = uiState.value
-        val text = ParcelExportCodec.formatSingleQuoteText(
-            label = state.parcelLabel,
-            dimensions = state.activeDimensions,
-            quotes = state.carrierQuotes,
-            unitSystem = state.preferences.unitSystem,
-        )
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "BoxMetric Spec — ${state.parcelLabel}")
-            putExtra(Intent.EXTRA_TEXT, text)
-        }
-        runCatching {
-            context.startActivity(Intent.createChooser(intent, "Share Parcel Spec"))
-        }
-    }
-
-    fun exportCsvAndShare(context: Context, singleActiveOnly: Boolean) {
-        val state = uiState.value
-        val rows = if (singleActiveOnly) {
-            val best = state.carrierQuotes.firstOrNull()
-            listOf(
-                ParcelMeasurementRecord(
-                    id = "active",
-                    label = state.parcelLabel,
-                    lengthMm = state.activeDimensions.lengthMm,
-                    widthMm = state.activeDimensions.widthMm,
-                    heightMm = state.activeDimensions.heightMm,
-                    actualWeightGrams = state.activeDimensions.actualWeightGrams,
-                    bestCarrierName = best?.profile?.name ?: "USPS",
-                    billableWeightLb = best?.billableWeightLb ?: 1,
-                    estimatedSavingsUsd = state.cutdownAnalysis?.estimatedSavingsUsd ?: 0.0,
-                    calibrationSource = "Live HUD",
-                    createdAtEpochMs = System.currentTimeMillis(),
-                ),
-            )
-        } else {
-            state.measurements
-        }
-
-        if (rows.isEmpty()) {
-            draftState.update { it.copy(statusBanner = "Save a parcel measurement first to export CSV") }
-            return
-        }
-
+    private fun importBackup(uri: Uri) {
         viewModelScope.launch {
-            val csv = ParcelExportCodec.toCsv(rows)
-            val file = withContext(Dispatchers.IO) {
-                val dir = File(appContext.cacheDir, "exports").apply { mkdirs() }
-                File(dir, "boxmetric-parcels-${System.currentTimeMillis()}.csv").apply {
-                    writeText(csv, Charsets.UTF_8)
+            ioCoordinator.readBoundedBackupJson(uri).onSuccess { bundle ->
+                withContext(Dispatchers.IO) {
+                    database.measurementDao().upsertAll(bundle.measurements.map(ParcelMeasurementEntity::fromDomain))
+                    database.boxPresetDao().upsertAll(bundle.presets.map(BoxPresetEntity::fromDomain))
+                    database.customCarrierDao().upsertAll(bundle.customDivisors.map(CustomCarrierEntity::fromDomain))
                 }
-            }
-            shareFile(context, file, "text/csv", "Export Parcel CSV")
-            draftState.update { it.copy(statusBanner = "CSV exported (${rows.size} rows)") }
-        }
-    }
-
-    fun exportPdfPackingSlip(context: Context) {
-        val state = uiState.value
-        if (!state.isProActive) {
-            draftState.update { it.copy(showPaywallSheet = true) }
-            return
-        }
-        val cutdown = state.cutdownAnalysis ?: return
-        viewModelScope.launch {
-            val file = PackingSlipPdfWriter.writePackingSlipPdf(
-                context = appContext,
-                label = state.parcelLabel,
-                dimensions = state.activeDimensions,
-                quotes = state.carrierQuotes,
-                cutdown = cutdown,
-                unitSystem = state.preferences.unitSystem,
-            )
-            shareFile(context, file, "application/pdf", "Share Packing Slip PDF")
-            draftState.update { it.copy(statusBanner = "Branded PDF packing slip generated") }
-        }
-    }
-
-    fun exportBackupJson(context: Context) {
-        val state = uiState.value
-        viewModelScope.launch {
-            val bundle = ParcelBackupBundle(
-                exportedAtEpochMs = System.currentTimeMillis(),
-                measurements = state.measurements,
-                presets = state.boxPresets,
-                customDivisors = state.customCarriers,
-            )
-            val jsonStr = ParcelExportCodec.encodeBundleJson(bundle)
-            val file = withContext(Dispatchers.IO) {
-                val dir = File(appContext.cacheDir, "exports").apply { mkdirs() }
-                File(dir, "boxmetric-backup.json").apply { writeText(jsonStr, Charsets.UTF_8) }
-            }
-            shareFile(context, file, "application/json", "Export BoxMetric Backup JSON")
-            draftState.update { it.copy(statusBanner = "JSON backup ready") }
-        }
-    }
-
-    fun importBackupJson(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val raw = runCatching {
-                appContext.contentResolver.openInputStream(uri)?.use { stream ->
-                    val bytes = stream.readNBytes(ParcelExportCodec.MAX_IMPORT_BYTES + 1)
-                    if (bytes.size > ParcelExportCodec.MAX_IMPORT_BYTES) {
-                        null
-                    } else {
-                        bytes.toString(Charsets.UTF_8)
-                    }
-                }
-            }.getOrNull()
-
-            if (raw == null) {
-                draftState.update { it.copy(statusBanner = "Import rejected: file unreadable or > 2 MB limit") }
-                return@launch
-            }
-
-            ParcelExportCodec.decodeBundleJson(raw).onSuccess { bundle ->
-                database.measurementDao().upsertAll(bundle.measurements.map(ParcelMeasurementEntity::fromDomain))
-                database.boxPresetDao().upsertAll(bundle.presets.map(BoxPresetEntity::fromDomain))
-                database.customCarrierDao().upsertAll(bundle.customDivisors.map(CustomCarrierEntity::fromDomain))
                 draftState.update {
                     it.copy(
-                        statusBanner = "Imported ${bundle.measurements.size} parcels and ${bundle.presets.size} presets",
+                        statusBanner = "Imported ${bundle.measurements.size} parcels & ${bundle.presets.size} presets",
                     )
                 }
             }.onFailure { err ->
@@ -726,73 +446,208 @@ class MainViewModel(
         }
     }
 
-    fun signInWithGoogle(activityContext: Context, webClientId: String) {
-        viewModelScope.launch {
-            cloudSync.signInWithGoogle(activityContext, webClientId)
-                .onSuccess { account ->
-                    draftState.update {
-                        it.copy(cloudAccount = account, statusBanner = account.statusMessage)
-                    }
-                }
-                .onFailure { err ->
-                    draftState.update {
-                        it.copy(statusBanner = "Google sign-in unavailable: ${err.message ?: "offline"}")
-                    }
-                }
-        }
-    }
-
-    fun signOutCloud() {
-        cloudSync.signOut()
-        draftState.update {
-            it.copy(cloudAccount = cloudSync.currentAccountState(), statusBanner = "Signed out of cloud sync")
-        }
-    }
-
-    fun syncNowToCloud() {
+    private fun syncToCloud() {
         val state = uiState.value
         if (!state.isProActive) {
             draftState.update { it.copy(showPaywallSheet = true) }
             return
         }
         viewModelScope.launch {
-            cloudSync.syncRecordsToCloud(
-                measurements = state.measurements,
-                presets = state.boxPresets,
-                customDivisors = state.customCarriers,
-            ).onSuccess { count ->
-                val stamp = SimpleDateFormat("HH:mm", Locale.US).format(Date())
-                prefsStore.setLastSyncedLabel("Synced $count items at $stamp")
-                draftState.update { it.copy(statusBanner = "Synced $count records to Firestore") }
-            }.onFailure { err ->
-                draftState.update { it.copy(statusBanner = err.message ?: "Cloud sync unavailable") }
-            }
-        }
-    }
-
-    fun dismissBanner() {
-        draftState.update { it.copy(statusBanner = null) }
-    }
-
-    private fun shareFile(
-        context: Context,
-        file: File,
-        mimeType: String,
-        chooserTitle: String,
-    ) {
-        val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = mimeType
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        runCatching {
-            context.startActivity(Intent.createChooser(intent, chooserTitle))
+            cloudSync.syncRecordsToCloud(state.measurements, state.boxPresets, state.customCarriers)
+                .onSuccess { count ->
+                    val stamp = SimpleDateFormat("HH:mm", Locale.US).format(Date())
+                    prefsStore.setLastSyncedLabel("Synced $count items at $stamp")
+                    draftState.update { it.copy(statusBanner = "Synced $count records to Firestore") }
+                }
+                .onFailure { err ->
+                    draftState.update { it.copy(statusBanner = err.message ?: "Cloud sync unavailable") }
+                }
         }
     }
 
     override fun onCleared() {
         super.onCleared()
         billingManager.endConnection()
+    }
+}
+
+private fun applyPureDraftAction(cur: DraftInputs, action: WorkbenchAction): DraftInputs? =
+    when (action) {
+        is WorkbenchAction.SetMode -> cur.copy(activeMode = action.mode)
+        is WorkbenchAction.MoveCardCorner -> {
+            val list = cur.cardCorners.toMutableList()
+            if (action.index in list.indices) list[action.index] = action.point
+            cur.copy(cardCorners = list)
+        }
+        is WorkbenchAction.MoveParcelCorner -> {
+            val list = cur.parcelCorners.toMutableList()
+            if (action.index in list.indices) list[action.index] = action.point
+            cur.copy(parcelCorners = list)
+        }
+        WorkbenchAction.LoadSampleCalibration -> cur.copy(
+            cardCorners = listOf(
+                NormalizedPoint(0.14f, 0.65f),
+                NormalizedPoint(0.32f, 0.65f),
+                NormalizedPoint(0.32f, 0.76f),
+                NormalizedPoint(0.14f, 0.76f),
+            ),
+            parcelCorners = listOf(
+                NormalizedPoint(0.38f, 0.22f),
+                NormalizedPoint(0.88f, 0.22f),
+                NormalizedPoint(0.88f, 0.66f),
+                NormalizedPoint(0.38f, 0.66f),
+            ),
+            heightMm = 177.8,
+            actualWeightGrams = 1814.37,
+            trimMm = 50.8,
+            parcelLabel = "Sample Carton #204",
+            statusBanner = "Sample parcel loaded onto 85.6×54.0 mm ID-1 reticle",
+        )
+        WorkbenchAction.ResetReticle -> cur.copy(
+            cardCorners = PlanarHomographySolver.defaultCardCorners,
+            parcelCorners = PlanarHomographySolver.defaultParcelCorners,
+            frozenPhoto = null,
+            statusBanner = "Calibration reticle reset",
+        )
+        is WorkbenchAction.SetFrozenPhoto -> cur.copy(frozenPhoto = action.bitmap)
+        is WorkbenchAction.SetParcelLabel -> cur.copy(parcelLabel = action.label.take(64))
+        is WorkbenchAction.SetHeightMm -> {
+            val clamped = action.mm.coerceIn(ParcelDimensionsMm.MIN_DIM_MM, 1200.0)
+            val maxTrim = (clamped - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
+            cur.copy(heightMm = clamped, trimMm = cur.trimMm.coerceAtMost(maxTrim))
+        }
+        is WorkbenchAction.SetActualWeightGrams ->
+            cur.copy(actualWeightGrams = action.grams.coerceIn(50.0, 50_000.0))
+        is WorkbenchAction.SetTrimMm -> {
+            val maxTrim = (cur.heightMm - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
+            cur.copy(trimMm = action.mm.coerceIn(0.0, maxTrim))
+        }
+        is WorkbenchAction.SetUnfoldProgress -> cur.copy(unfoldProgress = action.progress.coerceIn(0f, 1f))
+        is WorkbenchAction.SetPaywallVisible -> cur.copy(showPaywallSheet = action.visible)
+        is WorkbenchAction.SetAiNotes -> cur.copy(aiItemNotes = action.notes.take(240))
+        is WorkbenchAction.SetAiFragile -> cur.copy(aiFragileFlag = action.fragile)
+        is WorkbenchAction.ApplyAiBox -> {
+            val rec = action.recommendation
+            val dims = ParcelDimensionsMm.fromInches(rec.boxLengthIn, rec.boxWidthIn, rec.boxHeightIn, 2.5)
+            cur.copy(
+                heightMm = dims.heightMm,
+                actualWeightGrams = dims.actualWeightGrams,
+                parcelLabel = rec.recommendedBoxName.take(40),
+                activeMode = WorkbenchMode.RATES_CUTDOWN,
+                statusBanner = "Loaded AI box '${rec.recommendedBoxName}'",
+            )
+        }
+        is WorkbenchAction.ToggleBatchItem -> {
+            val next = cur.selectedBatchIds.toMutableSet()
+            if (!next.add(action.id)) next.remove(action.id)
+            cur.copy(selectedBatchIds = next)
+        }
+        is WorkbenchAction.SetLogbookSearch -> cur.copy(logbookSearchQuery = action.query.take(64))
+        is WorkbenchAction.RequestDeleteMeasurement -> cur.copy(pendingDeleteId = action.id)
+        WorkbenchAction.DismissBanner -> cur.copy(statusBanner = null)
+        else -> null
+    }
+
+private fun assembleWorkbenchUiState(draft: DraftInputs, persisted: PersistedSnapshot): WorkbenchUiState {
+    val calibration = PlanarHomographySolver.solveAndMeasure(
+        cardCorners = draft.cardCorners,
+        parcelCorners = draft.parcelCorners,
+        viewportAspectRatio = 0.75,
+    )
+    val activeDims = ParcelDimensionsMm(
+        lengthMm = if (calibration.isValid) calibration.parcelLengthMm else 304.8,
+        widthMm = if (calibration.isValid) calibration.parcelWidthMm else 228.6,
+        heightMm = draft.heightMm,
+        actualWeightGrams = draft.actualWeightGrams,
+    ).sanitized()
+    val isPro = persisted.billing.isPlayProActive || persisted.prefs.debugProPreviewEnabled
+    val allCarriers = if (isPro) {
+        CarrierDimWeightEngine.defaultCarriers + persisted.customCarriers
+    } else {
+        CarrierDimWeightEngine.defaultCarriers
+    }
+    val selectedParcels = buildList {
+        persisted.measurements.filter { it.id in draft.selectedBatchIds }.forEach { add(it.toDimensions()) }
+        persisted.presets.filter { it.id in draft.selectedBatchIds }.forEach {
+            add(ParcelDimensionsMm(it.lengthMm, it.widthMm, it.heightMm, it.tareWeightGrams))
+        }
+        if (isEmpty()) {
+            add(activeDims)
+            persisted.presets.take(2).forEach {
+                add(ParcelDimensionsMm(it.lengthMm, it.widthMm, it.heightMm, it.tareWeightGrams))
+            }
+        }
+    }
+
+    return WorkbenchUiState(
+        activeMode = draft.activeMode,
+        preferences = persisted.prefs,
+        cardCorners = draft.cardCorners,
+        parcelCorners = draft.parcelCorners,
+        calibration = calibration,
+        parcelLabel = draft.parcelLabel,
+        heightMm = draft.heightMm,
+        actualWeightGrams = draft.actualWeightGrams,
+        trimMm = draft.trimMm,
+        unfoldProgress = draft.unfoldProgress,
+        activeDimensions = activeDims,
+        carrierQuotes = CarrierDimWeightEngine.evaluateQuotes(activeDims, allCarriers),
+        cutdownAnalysis = CarrierDimWeightEngine.analyzeCutdown(activeDims, draft.trimMm, allCarriers),
+        measurements = persisted.measurements,
+        boxPresets = persisted.presets,
+        customCarriers = persisted.customCarriers,
+        selectedBatchIds = draft.selectedBatchIds,
+        batchSummaries = CarrierDimWeightEngine.compareBatch(selectedParcels, allCarriers),
+        frozenPhoto = draft.frozenPhoto,
+        aiItemNotes = draft.aiItemNotes,
+        aiFragileFlag = draft.aiFragileFlag,
+        aiLoading = draft.aiLoading,
+        aiRecommendation = draft.aiRecommendation,
+        billing = persisted.billing,
+        isProActive = isPro,
+        cloudAccount = draft.cloudAccount,
+        logbookSearchQuery = draft.logbookSearchQuery,
+        showPaywallSheet = draft.showPaywallSheet,
+        pendingDeleteId = draft.pendingDeleteId,
+        statusBanner = draft.statusBanner,
+    )
+}
+
+private suspend fun seedInitialPresets(database: BoxMetricDatabase) {
+    if (database.boxPresetDao().getAllOnce().isEmpty()) {
+        database.boxPresetDao().upsertAll(
+            listOf(
+                BoxPresetEntity(
+                    "preset-rsc-10x8x6",
+                    "RSC-1086",
+                    "10 × 8 × 6\" Mailer",
+                    254.0,
+                    203.2,
+                    152.4,
+                    210.0,
+                    0.82,
+                ),
+                BoxPresetEntity(
+                    "preset-rsc-12x9x4",
+                    "RSC-1294",
+                    "12 × 9 × 4\" Bookfold",
+                    304.8,
+                    228.6,
+                    101.6,
+                    240.0,
+                    0.96,
+                ),
+                BoxPresetEntity(
+                    "preset-rsc-16x12x8",
+                    "RSC-16128",
+                    "16 × 12 × 8\" Freight",
+                    406.4,
+                    304.8,
+                    203.2,
+                    430.0,
+                    1.65,
+                ),
+            ),
+        )
     }
 }

@@ -11,14 +11,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -47,219 +50,242 @@ fun HomographyCalibratorCanvas(
 ) {
     val haptic = LocalHapticFeedback.current
     val textMeasurer = rememberTextMeasurer()
-
     val currentCardCorners by rememberUpdatedState(cardCorners)
     val currentParcelCorners by rememberUpdatedState(parcelCorners)
-
-    // 0..3 = card corners, 4..7 = parcel corners, -1 = none
     var activeHandle by remember { mutableIntStateOf(-1) }
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            .semantics {
-                contentDescription = "4-corner planar homography card and parcel calibrator"
-            }
+            .semantics { contentDescription = "4-corner planar homography card and parcel calibrator" }
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { startOffset ->
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        val h = size.height.toFloat().coerceAtLeast(1f)
-                        val touchThresholdPx = 44.dp.toPx()
-
-                        var bestIdx = -1
-                        var bestDist = touchThresholdPx
-
-                        currentCardCorners.forEachIndexed { idx, pt ->
-                            val d = hypot(pt.x * w - startOffset.x, pt.y * h - startOffset.y)
-                            if (d < bestDist) {
-                                bestDist = d
-                                bestIdx = idx
-                            }
-                        }
-                        currentParcelCorners.forEachIndexed { idx, pt ->
-                            val d = hypot(pt.x * w - startOffset.x, pt.y * h - startOffset.y)
-                            if (d < bestDist) {
-                                bestDist = d
-                                bestIdx = 4 + idx
-                            }
-                        }
-                        activeHandle = bestIdx
-                        if (bestIdx >= 0) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        }
+                        val picked = pickNearestCornerHandle(
+                            startOffset = startOffset,
+                            widthPx = size.width.toFloat().coerceAtLeast(1f),
+                            heightPx = size.height.toFloat().coerceAtLeast(1f),
+                            touchRadiusPx = 44.dp.toPx(),
+                            cardCorners = currentCardCorners,
+                            parcelCorners = currentParcelCorners,
+                        )
+                        activeHandle = picked
+                        if (picked >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onDragEnd = { activeHandle = -1 },
                     onDragCancel = { activeHandle = -1 },
                     onDrag = { change, dragAmount ->
                         if (activeHandle < 0) return@detectDragGestures
                         change.consume()
-                        val w = size.width.toFloat().coerceAtLeast(1f)
-                        val h = size.height.toFloat().coerceAtLeast(1f)
-                        val dx = dragAmount.x / w
-                        val dy = dragAmount.y / h
-
-                        if (activeHandle in 0..3) {
-                            val pt = currentCardCorners.getOrNull(activeHandle) ?: return@detectDragGestures
-                            val updated = NormalizedPoint(
-                                x = (pt.x + dx).coerceIn(0.04f, 0.96f),
-                                y = (pt.y + dy).coerceIn(0.06f, 0.94f),
-                            )
-                            onCardCornerMoved(activeHandle, updated)
-                        } else if (activeHandle in 4..7) {
-                            val pIdx = activeHandle - 4
-                            val pt = currentParcelCorners.getOrNull(pIdx) ?: return@detectDragGestures
-                            val updated = NormalizedPoint(
-                                x = (pt.x + dx).coerceIn(0.04f, 0.96f),
-                                y = (pt.y + dy).coerceIn(0.06f, 0.94f),
-                            )
-                            onParcelCornerMoved(pIdx, updated)
-                        }
+                        applyCornerDrag(
+                            handleIndex = activeHandle,
+                            dragAmount = dragAmount,
+                            widthPx = size.width.toFloat().coerceAtLeast(1f),
+                            heightPx = size.height.toFloat().coerceAtLeast(1f),
+                            cardCorners = currentCardCorners,
+                            parcelCorners = currentParcelCorners,
+                            onCardMoved = onCardCornerMoved,
+                            onParcelMoved = onParcelCornerMoved,
+                        )
                     },
                 )
             },
     ) {
-        val w = size.width
-        val h = size.height
-
         if (showEngineeringGrid) {
-            val step = 32.dp.toPx()
-            val gridColor = DarkOnSurface.copy(alpha = 0.08f)
-            var x = step
-            while (x < w) {
-                drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
-                x += step
-            }
-            var y = step
-            while (y < h) {
-                drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
-                y += step
-            }
+            drawCalibratorGrid()
         }
+        val cardColor = if (isGeometryValid) BrandSafetyOrange else Color(0xFFEF4444)
+        drawParcelCalibratorOverlay(
+            parcelCorners = parcelCorners,
+            lengthLabel = parcelLengthLabel,
+            widthLabel = parcelWidthLabel,
+            activeHandle = activeHandle,
+            textMeasurer = textMeasurer,
+        )
+        drawCardCalibratorOverlay(
+            cardCorners = cardCorners,
+            cardColor = cardColor,
+            activeHandle = activeHandle,
+            textMeasurer = textMeasurer,
+        )
+    }
+}
 
-        val cardColor = if (isGeometryValid) BrandSafetyOrange else androidx.compose.ui.graphics.Color(0xFFEF4444)
-        val parcelPts = parcelCorners.map { Offset(it.x * w, it.y * h) }
-        val cardPts = cardCorners.map { Offset(it.x * w, it.y * h) }
-
-        if (parcelPts.size == 4) {
-            val parcelPath = Path().apply {
-                moveTo(parcelPts[0].x, parcelPts[0].y)
-                lineTo(parcelPts[1].x, parcelPts[1].y)
-                lineTo(parcelPts[2].x, parcelPts[2].y)
-                lineTo(parcelPts[3].x, parcelPts[3].y)
-                close()
-            }
-            drawPath(parcelPath, color = BrandCaliperTeal.copy(alpha = 0.16f))
-            drawPath(
-                parcelPath,
-                color = BrandCaliperTeal,
-                style = Stroke(width = 3.dp.toPx()),
-            )
-            // Diagonal caliper sightline
-            drawLine(
-                color = BrandCaliperTeal.copy(alpha = 0.65f),
-                start = parcelPts[0],
-                end = parcelPts[2],
-                strokeWidth = 1.5.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)),
-            )
-
-            // Edge labels
-            val topMid = Offset((parcelPts[0].x + parcelPts[1].x) / 2f, (parcelPts[0].y + parcelPts[1].y) / 2f)
-            val rightMid = Offset((parcelPts[1].x + parcelPts[2].x) / 2f, (parcelPts[1].y + parcelPts[2].y) / 2f)
-
-            val lengthMeasure = textMeasurer.measure(
-                text = parcelLengthLabel,
-                style = TextStyle(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = DarkOnSurface,
-                ),
-            )
-            drawText(
-                textLayoutResult = lengthMeasure,
-                topLeft = Offset(
-                    (topMid.x - lengthMeasure.size.width / 2f).coerceIn(8f, w - lengthMeasure.size.width - 8f),
-                    (topMid.y - lengthMeasure.size.height - 8f).coerceAtLeast(8f),
-                ),
-            )
-
-            val widthMeasure = textMeasurer.measure(
-                text = parcelWidthLabel,
-                style = TextStyle(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    color = DarkOnSurface,
-                ),
-            )
-            drawText(
-                textLayoutResult = widthMeasure,
-                topLeft = Offset(
-                    (rightMid.x - widthMeasure.size.width - 10f).coerceAtLeast(8f),
-                    (rightMid.y - widthMeasure.size.height / 2f).coerceIn(8f, h - widthMeasure.size.height - 8f),
-                ),
-            )
-
-            parcelPts.forEachIndexed { idx, pt ->
-                val isSelected = activeHandle == 4 + idx
-                drawCircle(
-                    color = BrandReticleInk,
-                    radius = if (isSelected) 12.dp.toPx() else 9.dp.toPx(),
-                    center = pt,
-                )
-                drawCircle(
-                    color = BrandCaliperTeal,
-                    radius = if (isSelected) 9.dp.toPx() else 6.5.dp.toPx(),
-                    center = pt,
-                )
-            }
-        }
-
-        if (cardPts.size == 4) {
-            val cardPath = Path().apply {
-                moveTo(cardPts[0].x, cardPts[0].y)
-                lineTo(cardPts[1].x, cardPts[1].y)
-                lineTo(cardPts[2].x, cardPts[2].y)
-                lineTo(cardPts[3].x, cardPts[3].y)
-                close()
-            }
-            drawPath(cardPath, color = cardColor.copy(alpha = 0.20f))
-            drawPath(
-                cardPath,
-                color = cardColor,
-                style = Stroke(width = 2.8.dp.toPx()),
-            )
-            val cardLabel = textMeasurer.measure(
-                text = "ID-1 CARD 85.6×54.0",
-                style = TextStyle(
-                    fontFamily = JetBrainsMonoFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
-                    color = cardColor,
-                ),
-            )
-            drawText(
-                textLayoutResult = cardLabel,
-                topLeft = Offset(
-                    cardPts[0].x.coerceIn(8f, (w - cardLabel.size.width - 8f).coerceAtLeast(8f)),
-                    (cardPts[3].y + 8f).coerceAtMost(h - cardLabel.size.height - 8f),
-                ),
-            )
-            cardPts.forEachIndexed { idx, pt ->
-                val isSelected = activeHandle == idx
-                drawCircle(
-                    color = BrandReticleInk,
-                    radius = if (isSelected) 12.dp.toPx() else 8.5.dp.toPx(),
-                    center = pt,
-                )
-                drawCircle(
-                    color = cardColor,
-                    radius = if (isSelected) 9.dp.toPx() else 6.dp.toPx(),
-                    center = pt,
-                )
-            }
+private fun pickNearestCornerHandle(
+    startOffset: Offset,
+    widthPx: Float,
+    heightPx: Float,
+    touchRadiusPx: Float,
+    cardCorners: List<NormalizedPoint>,
+    parcelCorners: List<NormalizedPoint>,
+): Int {
+    var bestIdx = -1
+    var bestDist = touchRadiusPx
+    cardCorners.forEachIndexed { idx, pt ->
+        val d = hypot(pt.x * widthPx - startOffset.x, pt.y * heightPx - startOffset.y)
+        if (d < bestDist) {
+            bestDist = d
+            bestIdx = idx
         }
     }
+    parcelCorners.forEachIndexed { idx, pt ->
+        val d = hypot(pt.x * widthPx - startOffset.x, pt.y * heightPx - startOffset.y)
+        if (d < bestDist) {
+            bestDist = d
+            bestIdx = 4 + idx
+        }
+    }
+    return bestIdx
+}
+
+private fun applyCornerDrag(
+    handleIndex: Int,
+    dragAmount: Offset,
+    widthPx: Float,
+    heightPx: Float,
+    cardCorners: List<NormalizedPoint>,
+    parcelCorners: List<NormalizedPoint>,
+    onCardMoved: (Int, NormalizedPoint) -> Unit,
+    onParcelMoved: (Int, NormalizedPoint) -> Unit,
+) {
+    val dx = dragAmount.x / widthPx
+    val dy = dragAmount.y / heightPx
+    if (handleIndex in 0..3) {
+        val pt = cardCorners.getOrNull(handleIndex) ?: return
+        onCardMoved(handleIndex, clampedPoint(pt, dx, dy))
+    } else if (handleIndex in 4..7) {
+        val idx = handleIndex - 4
+        val pt = parcelCorners.getOrNull(idx) ?: return
+        onParcelMoved(idx, clampedPoint(pt, dx, dy))
+    }
+}
+
+private fun clampedPoint(pt: NormalizedPoint, dx: Float, dy: Float): NormalizedPoint =
+    NormalizedPoint(
+        x = (pt.x + dx).coerceIn(0.04f, 0.96f),
+        y = (pt.y + dy).coerceIn(0.06f, 0.94f),
+    )
+
+private fun DrawScope.drawCalibratorGrid() {
+    val step = 32.dp.toPx()
+    val gridColor = DarkOnSurface.copy(alpha = 0.08f)
+    var x = step
+    while (x < size.width) {
+        drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+        x += step
+    }
+    var y = step
+    while (y < size.height) {
+        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+        y += step
+    }
+}
+
+private fun DrawScope.drawParcelCalibratorOverlay(
+    parcelCorners: List<NormalizedPoint>,
+    lengthLabel: String,
+    widthLabel: String,
+    activeHandle: Int,
+    textMeasurer: TextMeasurer,
+) {
+    val pts = parcelCorners.map { Offset(it.x * size.width, it.y * size.height) }
+    if (pts.size != 4) return
+
+    val path = quadPath(pts)
+    drawPath(path, color = BrandCaliperTeal.copy(alpha = 0.16f))
+    drawPath(path, color = BrandCaliperTeal, style = Stroke(width = 3.dp.toPx()))
+    drawLine(
+        color = BrandCaliperTeal.copy(alpha = 0.65f),
+        start = pts[0],
+        end = pts[2],
+        strokeWidth = 1.5.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f)),
+    )
+
+    val labelStyle = TextStyle(
+        fontFamily = JetBrainsMonoFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 12.sp,
+        color = DarkOnSurface,
+    )
+    val topMid = Offset((pts[0].x + pts[1].x) / 2f, (pts[0].y + pts[1].y) / 2f)
+    val lengthLayout = textMeasurer.measure(text = lengthLabel, style = labelStyle)
+    drawText(
+        textLayoutResult = lengthLayout,
+        topLeft = Offset(
+            (topMid.x - lengthLayout.size.width / 2f).coerceIn(8f, size.width - lengthLayout.size.width - 8f),
+            (topMid.y - lengthLayout.size.height - 8f).coerceAtLeast(8f),
+        ),
+    )
+
+    val rightMid = Offset((pts[1].x + pts[2].x) / 2f, (pts[1].y + pts[2].y) / 2f)
+    val widthLayout = textMeasurer.measure(text = widthLabel, style = labelStyle)
+    drawText(
+        textLayoutResult = widthLayout,
+        topLeft = Offset(
+            (rightMid.x - widthLayout.size.width - 10f).coerceAtLeast(8f),
+            (rightMid.y - widthLayout.size.height / 2f).coerceIn(8f, size.height - widthLayout.size.height - 8f),
+        ),
+    )
+    drawCornerHandles(pts = pts, color = BrandCaliperTeal, selectedIndex = activeHandle - 4)
+}
+
+private fun DrawScope.drawCardCalibratorOverlay(
+    cardCorners: List<NormalizedPoint>,
+    cardColor: Color,
+    activeHandle: Int,
+    textMeasurer: TextMeasurer,
+) {
+    val pts = cardCorners.map { Offset(it.x * size.width, it.y * size.height) }
+    if (pts.size != 4) return
+
+    val path = quadPath(pts)
+    drawPath(path, color = cardColor.copy(alpha = 0.20f))
+    drawPath(path, color = cardColor, style = Stroke(width = 2.8.dp.toPx()))
+
+    val label = textMeasurer.measure(
+        text = "ID-1 CARD 85.6×54.0",
+        style = TextStyle(
+            fontFamily = JetBrainsMonoFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.sp,
+            color = cardColor,
+        ),
+    )
+    drawText(
+        textLayoutResult = label,
+        topLeft = Offset(
+            pts[0].x.coerceIn(8f, (size.width - label.size.width - 8f).coerceAtLeast(8f)),
+            (pts[3].y + 8f).coerceAtMost(size.height - label.size.height - 8f),
+        ),
+    )
+    drawCornerHandles(pts = pts, color = cardColor, selectedIndex = activeHandle)
+}
+
+private fun DrawScope.drawCornerHandles(
+    pts: List<Offset>,
+    color: Color,
+    selectedIndex: Int,
+) {
+    pts.forEachIndexed { idx, pt ->
+        val isSelected = idx == selectedIndex
+        drawCircle(
+            color = BrandReticleInk,
+            radius = if (isSelected) 12.dp.toPx() else 8.5.dp.toPx(),
+            center = pt,
+        )
+        drawCircle(
+            color = color,
+            radius = if (isSelected) 9.dp.toPx() else 6.dp.toPx(),
+            center = pt,
+        )
+    }
+}
+
+private fun quadPath(pts: List<Offset>): Path = Path().apply {
+    moveTo(pts[0].x, pts[0].y)
+    lineTo(pts[1].x, pts[1].y)
+    lineTo(pts[2].x, pts[2].y)
+    lineTo(pts[3].x, pts[3].y)
+    close()
 }

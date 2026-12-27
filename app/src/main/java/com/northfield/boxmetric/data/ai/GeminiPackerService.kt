@@ -96,11 +96,13 @@ class GeminiPackerService(
                         protectionGrade = "32 ECT Double-Wall + Bubble Wrap",
                         bestCarrier = "USPS Ground/Priority",
                         estimatedDimWeightLb = 3,
-                        reasoning = "${reasonPrefix}Sized with ${margin}mm perimeter cushion to prevent corner crush while staying at 3 lb USPS dim tier (480 in³ / 166).",
+                        reasoning = "${reasonPrefix}Sized with ${margin}mm perimeter cushion to prevent " +
+                            "corner crush while staying at 3 lb USPS dim tier (480 in³ / 166).",
                         isOfflineHeuristic = true,
                     )
                 }
-                lower.contains("apparel") || lower.contains("shirt") || lower.contains("hoodie") || lower.contains("soft") -> {
+                lower.contains("apparel") || lower.contains("shirt") ||
+                    lower.contains("hoodie") || lower.contains("soft") -> {
                     AiPackRecommendation(
                         recommendedBoxName = "12 × 9 × 2\" Gusseted Poly Mailer",
                         boxLengthIn = 12.0,
@@ -110,7 +112,8 @@ class GeminiPackerService(
                         protectionGrade = "2.5 mil Tear-Proof Poly",
                         bestCarrier = "USPS Ground/Priority",
                         estimatedDimWeightLb = 2,
-                        reasoning = "${reasonPrefix}Soft goods eliminate rigid corner voids; 2\" compressed height keeps cubic volume at 216 in³ (2 lb dim).",
+                        reasoning = "${reasonPrefix}Soft goods eliminate rigid corner voids; " +
+                            "2\" compressed height keeps cubic volume at 216 in³ (2 lb dim).",
                         isOfflineHeuristic = true,
                     )
                 }
@@ -126,7 +129,8 @@ class GeminiPackerService(
                         protectionGrade = "32 ECT Single-Wall + Kraft Paper",
                         bestCarrier = "USPS Ground/Priority",
                         estimatedDimWeightLb = dimLb,
-                        reasoning = "${reasonPrefix}Balanced 12×9\" footprint with 19mm kraft fill minimizes dead air and avoids UPS/FedEx 139 divisor surcharge.",
+                        reasoning = "${reasonPrefix}Balanced 12×9\" footprint with 19mm kraft fill " +
+                            "minimizes dead air and avoids UPS/FedEx 139 divisor surcharge.",
                         isOfflineHeuristic = true,
                     )
                 }

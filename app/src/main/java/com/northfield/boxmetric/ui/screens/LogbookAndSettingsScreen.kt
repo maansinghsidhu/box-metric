@@ -131,7 +131,6 @@ fun LogbookAndSettingsScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LogbookHistoryCard(
     state: WorkbenchUiState,
@@ -161,11 +160,7 @@ private fun LogbookHistoryCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.title_parcel_logbook),
-                style = MaterialTheme.typography.titleMedium,
-            )
-
+            Text(stringResource(R.string.title_parcel_logbook), style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = state.logbookSearchQuery,
                 onValueChange = onSearchChanged,
@@ -176,43 +171,7 @@ private fun LogbookHistoryCard(
                     .fillMaxWidth()
                     .testTag("input_logbook_search"),
             )
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onExportAllCsv,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_export_all_csv"),
-                ) {
-                    Icon(Icons.Default.TableChart, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_export_csv))
-                }
-                OutlinedButton(
-                    onClick = onExportBackupJson,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_export_json"),
-                ) {
-                    Icon(Icons.Default.Upload, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_backup_json))
-                }
-                OutlinedButton(
-                    onClick = onImportJson,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_import_json"),
-                ) {
-                    Icon(Icons.Default.Download, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_import_json))
-                }
-            }
-
+            LogbookExportButtons(onExportAllCsv, onExportBackupJson, onImportJson)
             if (filtered.isEmpty()) {
                 Text(
                     text = stringResource(R.string.empty_logbook_message),
@@ -229,6 +188,50 @@ private fun LogbookHistoryCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LogbookExportButtons(
+    onExportAllCsv: () -> Unit,
+    onExportBackupJson: () -> Unit,
+    onImportJson: () -> Unit,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedButton(
+            onClick = onExportAllCsv,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_export_all_csv"),
+        ) {
+            Icon(Icons.Default.TableChart, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_export_csv))
+        }
+        OutlinedButton(
+            onClick = onExportBackupJson,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_export_json"),
+        ) {
+            Icon(Icons.Default.Upload, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_backup_json))
+        }
+        OutlinedButton(
+            onClick = onImportJson,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_import_json"),
+        ) {
+            Icon(Icons.Default.Download, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_import_json))
         }
     }
 }
@@ -437,7 +440,6 @@ private fun PlanRowButton(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SettingsAndSyncCard(
     state: WorkbenchUiState,
@@ -447,8 +449,6 @@ private fun SettingsAndSyncCard(
     onSignOutGoogle: () -> Unit,
     onSyncNow: () -> Unit,
 ) {
-    val context = LocalContext.current
-
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(14.dp),
@@ -460,11 +460,7 @@ private fun SettingsAndSyncCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = stringResource(R.string.title_workbench_settings),
-                style = MaterialTheme.typography.titleMedium,
-            )
-
+            Text(stringResource(R.string.title_workbench_settings), style = MaterialTheme.typography.titleMedium)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -477,7 +473,6 @@ private fun SettingsAndSyncCard(
                     modifier = Modifier.testTag("switch_unit_system"),
                 )
             }
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -490,61 +485,71 @@ private fun SettingsAndSyncCard(
                     modifier = Modifier.testTag("switch_dynamic_color"),
                 )
             }
-
             Text(
                 text = "${state.cloudAccount.statusMessage} · ${state.preferences.lastSyncedAtLabel}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            CloudSyncActionsRow(
+                isSignedIn = state.cloudAccount.userUid != null,
+                onSignInGoogle = onSignInGoogle,
+                onSignOutGoogle = onSignOutGoogle,
+                onSyncNow = onSyncNow,
+            )
+        }
+    }
+}
 
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CloudSyncActionsRow(
+    isSignedIn: Boolean,
+    onSignInGoogle: () -> Unit,
+    onSignOutGoogle: () -> Unit,
+    onSyncNow: () -> Unit,
+) {
+    val context = LocalContext.current
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (!isSignedIn) {
+            OutlinedButton(
+                onClick = onSignInGoogle,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .testTag("btn_google_signin"),
             ) {
-                if (state.cloudAccount.userUid == null) {
-                    OutlinedButton(
-                        onClick = onSignInGoogle,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_google_signin"),
-                    ) {
-                        Text(stringResource(R.string.action_google_signin))
-                    }
-                } else {
-                    OutlinedButton(
-                        onClick = onSignOutGoogle,
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Text(stringResource(R.string.action_sign_out))
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = onSyncNow,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_cloud_sync_now"),
-                ) {
-                    Icon(Icons.Default.CloudSync, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_sync_now))
-                }
-
-                TextButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.PRIVACY_POLICY_URL)),
-                            )
-                        }
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(Icons.Default.PrivacyTip, contentDescription = null)
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_privacy_policy))
-                }
+                Text(stringResource(R.string.action_google_signin))
             }
+        } else {
+            OutlinedButton(onClick = onSignOutGoogle, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.action_sign_out))
+            }
+        }
+        OutlinedButton(
+            onClick = onSyncNow,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_cloud_sync_now"),
+        ) {
+            Icon(Icons.Default.CloudSync, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_sync_now))
+        }
+        TextButton(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.PRIVACY_POLICY_URL)),
+                    )
+                }
+            },
+            modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+            Icon(Icons.Default.PrivacyTip, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text(stringResource(R.string.action_privacy_policy))
         }
     }
 }

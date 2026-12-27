@@ -162,7 +162,10 @@ class PlayBillingManager(
     }
 
     private fun queryCatalogAndPurchases() {
-        queryProducts(BillingClient.ProductType.SUBS, listOf(ProPlanType.MONTHLY.productId, ProPlanType.YEARLY.productId))
+        queryProducts(
+            BillingClient.ProductType.SUBS,
+            listOf(ProPlanType.MONTHLY.productId, ProPlanType.YEARLY.productId),
+        )
         queryProducts(BillingClient.ProductType.INAPP, listOf(ProPlanType.LIFETIME.productId))
         queryActivePurchases()
     }

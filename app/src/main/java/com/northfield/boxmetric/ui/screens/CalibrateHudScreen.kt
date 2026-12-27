@@ -57,6 +57,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.northfield.boxmetric.R
+import com.northfield.boxmetric.domain.model.CarrierQuote
 import com.northfield.boxmetric.domain.model.NormalizedPoint
 import com.northfield.boxmetric.domain.model.ParcelDimensionsMm
 import com.northfield.boxmetric.domain.model.UnitSystem
@@ -114,8 +115,7 @@ fun CalibrateHudScreen(
         )
         CalibrateTelemetryCard(
             state = state,
-            lText = lText,
-            wText = wText,
+            dimsText = "$lText × $wText × $hText",
             hText = hText,
             wtText = wtText,
             onLabelChanged = onLabelChanged,
@@ -127,7 +127,6 @@ fun CalibrateHudScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CalibrateViewportBox(
     state: WorkbenchUiState,
@@ -148,11 +147,9 @@ private fun CalibrateViewportBox(
     }
     var cameraUnavailable by remember { mutableStateOf(false) }
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
-
     val cameraPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted -> hasCameraPermission = granted }
-
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri -> if (uri != null) onPickPhotoUri(uri) }
@@ -192,43 +189,58 @@ private fun CalibrateViewportBox(
                 .align(Alignment.TopStart)
                 .padding(10.dp),
         )
-        FlowRow(
+        ViewportToolbarOverlay(
+            hasCameraPermission = hasCameraPermission,
+            isFrozen = state.frozenPhoto != null,
+            imageCapture = imageCapture,
+            onRequestCamera = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
+            onLive = { onFreezePhoto(null) },
+            onSnap = { cap -> captureFrameBitmap(context, cap, onFreezePhoto) { cameraUnavailable = true } },
+            onPickPhoto = {
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+            onResetReticle = onResetReticle,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ViewportToolbarOverlay(
+    hasCameraPermission: Boolean,
+    isFrozen: Boolean,
+    imageCapture: ImageCapture?,
+    onRequestCamera: () -> Unit,
+    onLive: () -> Unit,
+    onSnap: (ImageCapture) -> Unit,
+    onPickPhoto: () -> Unit,
+    onResetReticle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CameraControlButtons(hasCameraPermission, isFrozen, imageCapture, onRequestCamera, onLive, onSnap)
+        FilledTonalButton(
+            onClick = onPickPhoto,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_pick_photo"),
         ) {
-            CameraControlButtons(
-                hasCameraPermission = hasCameraPermission,
-                isFrozen = state.frozenPhoto != null,
-                imageCapture = imageCapture,
-                onRequestPerm = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
-                onLive = { onFreezePhoto(null) },
-                onSnap = { cap ->
-                    captureFrameBitmap(context, cap, onFreezePhoto) { cameraUnavailable = true }
-                },
-            )
-            FilledTonalButton(
-                onClick = {
-                    photoPicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("btn_pick_photo"),
-            ) {
-                Icon(Icons.Default.PhotoLibrary, contentDescription = stringResource(R.string.action_photo))
-            }
-            FilledTonalButton(
-                onClick = onResetReticle,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("btn_reset_reticle"),
-            ) {
-                Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_reset))
-            }
+            Icon(Icons.Default.PhotoLibrary, contentDescription = stringResource(R.string.action_photo))
+        }
+        FilledTonalButton(
+            onClick = onResetReticle,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_reset_reticle"),
+        ) {
+            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.action_reset))
         }
     }
 }
@@ -311,12 +323,10 @@ private fun CameraControlButtons(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CalibrateTelemetryCard(
     state: WorkbenchUiState,
-    lText: String,
-    wText: String,
+    dimsText: String,
     hText: String,
     wtText: String,
     onLabelChanged: (String) -> Unit,
@@ -336,40 +346,7 @@ private fun CalibrateTelemetryCard(
             modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.label_measured_footprint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "$lText × $wText × $hText",
-                        style = MaterialTheme.typography.headlineMedium,
-                        modifier = Modifier.testTag("txt_live_dimensions"),
-                    )
-                }
-                state.carrierQuotes.firstOrNull()?.let { best ->
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(
-                            text = best.profile.name,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                        Text(
-                            text = String.format(Locale.US, "%d lb · $%.2f", best.billableWeightLb, best.estimatedCostUsd),
-                            style = BoxMetricMonoMetricStyle,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.testTag("txt_best_carrier_badge"),
-                        )
-                    }
-                }
-            }
-
+            CalibrateReadoutHeader(dimsText = dimsText, bestQuote = state.carrierQuotes.firstOrNull())
             DepthSliderRow(
                 label = stringResource(R.string.label_parcel_height),
                 valueText = hText,
@@ -386,7 +363,6 @@ private fun CalibrateTelemetryCard(
                 tag = "slider_actual_weight",
                 onChanged = { onWeightChangedGrams(it.toDouble() * ParcelDimensionsMm.GRAMS_PER_LB) },
             )
-
             OutlinedTextField(
                 value = state.parcelLabel,
                 onValueChange = onLabelChanged,
@@ -396,38 +372,85 @@ private fun CalibrateTelemetryCard(
                     .fillMaxWidth()
                     .testTag("input_parcel_label"),
             )
+            CalibrateActionButtons(onLoadSample = onLoadSample, onLockAndSave = onLockAndSave)
+        }
+    }
+}
 
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onLoadSample,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_load_sample"),
-                ) {
-                    Icon(Icons.Default.Science, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_sample_parcel))
-                }
-                Button(
-                    onClick = onLockAndSave,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
+@Composable
+private fun CalibrateReadoutHeader(dimsText: String, bestQuote: CarrierQuote?) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.label_measured_footprint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = dimsText,
+                style = MaterialTheme.typography.headlineMedium,
+                modifier = Modifier.testTag("txt_live_dimensions"),
+            )
+        }
+        bestQuote?.let { best ->
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = best.profile.name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Text(
+                    text = String.format(
+                        Locale.US,
+                        "%d lb · $%.2f",
+                        best.billableWeightLb,
+                        best.estimatedCostUsd,
                     ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_lock_parcel"),
-                ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.action_lock_save_parcel))
-                }
+                    style = BoxMetricMonoMetricStyle,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("txt_best_carrier_badge"),
+                )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CalibrateActionButtons(onLoadSample: () -> Unit, onLockAndSave: () -> Unit) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        OutlinedButton(
+            onClick = onLoadSample,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .testTag("btn_load_sample"),
+        ) {
+            Icon(Icons.Default.Science, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.action_sample_parcel))
+        }
+        Button(
+            onClick = onLockAndSave,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp)
+                .testTag("btn_lock_parcel"),
+        ) {
+            Icon(Icons.Default.CheckCircle, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.action_lock_save_parcel))
         }
     }
 }
@@ -467,8 +490,4 @@ private fun DepthSliderRow(
 }
 
 private fun formatDim(inches: Double, cm: Double, isMetric: Boolean): String =
-    if (isMetric) {
-        String.format(Locale.US, "%.1f cm", cm)
-    } else {
-        String.format(Locale.US, "%.2f in", inches)
-    }
+    if (isMetric) String.format(Locale.US, "%.1f cm", cm) else String.format(Locale.US, "%.2f in", inches)

@@ -144,7 +144,10 @@ private fun IsometricCutdownCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.ContentCut, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.label_height_trim_cutdown), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = stringResource(R.string.label_height_trim_cutdown),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
                 }
                 Text(
                     text = if (isMetric) {

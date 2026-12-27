@@ -66,20 +66,20 @@ fun BoxMetricWorkbenchApp(
         val msg = state.statusBanner
         if (!msg.isNullOrBlank()) {
             snackbarHostState.showSnackbar(msg)
-            viewModel.dismissBanner()
+            viewModel.onAction(WorkbenchAction.DismissBanner)
         }
     }
 
     if (state.showPaywallSheet) {
-        ModalBottomSheet(onDismissRequest = { viewModel.setShowPaywallSheet(false) }) {
+        ModalBottomSheet(onDismissRequest = { viewModel.onAction(WorkbenchAction.SetPaywallVisible(false)) }) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 ProSubscriptionCard(
                     state = state,
-                    onToggleProPreview = viewModel::setDebugProPreviewEnabled,
+                    onToggleProPreview = { viewModel.onAction(WorkbenchAction.SetProPreview(it)) },
                     onLaunchPlan = { act: Activity, plan: ProPlanType ->
-                        viewModel.launchProPurchase(act, plan)
+                        viewModel.onAction(WorkbenchAction.LaunchPlan(act, plan))
                     },
-                    onRestorePurchases = viewModel::restorePurchases,
+                    onRestorePurchases = { viewModel.onAction(WorkbenchAction.RestorePurchases) },
                 )
             }
         }
@@ -95,20 +95,20 @@ fun BoxMetricWorkbenchApp(
             WorkbenchTelemetryHeader(
                 unitSystem = state.preferences.unitSystem,
                 isProActive = state.isProActive,
-                onToggleUnit = viewModel::toggleUnitSystem,
-                onOpenPaywall = { viewModel.setShowPaywallSheet(true) },
+                onToggleUnit = { viewModel.onAction(WorkbenchAction.ToggleUnitSystem) },
+                onOpenPaywall = { viewModel.onAction(WorkbenchAction.SetPaywallVisible(true)) },
             )
         },
         bottomBar = {
             WorkbenchModeRail(
                 activeMode = state.activeMode,
-                onSelectMode = viewModel::setWorkbenchMode,
+                onSelectMode = { viewModel.onAction(WorkbenchAction.SetMode(it)) },
             )
         },
     ) { innerPadding ->
         WorkbenchModeContent(
             state = state,
-            viewModel = viewModel,
+            onAction = viewModel::onAction,
             context = context,
             innerPadding = innerPadding,
         )
@@ -118,7 +118,7 @@ fun BoxMetricWorkbenchApp(
 @Composable
 private fun WorkbenchModeContent(
     state: WorkbenchUiState,
-    viewModel: MainViewModel,
+    onAction: (WorkbenchAction) -> Unit,
     context: Context,
     innerPadding: PaddingValues,
 ) {
@@ -129,62 +129,62 @@ private fun WorkbenchModeContent(
     when (state.activeMode) {
         WorkbenchMode.CALIBRATE -> CalibrateHudScreen(
             state = state,
-            onCardCornerMoved = viewModel::updateCardCorner,
-            onParcelCornerMoved = viewModel::updateParcelCorner,
-            onLoadSample = viewModel::loadSampleParcelCalibration,
-            onResetReticle = viewModel::resetCalibrationReticle,
-            onFreezePhoto = viewModel::setFrozenPhoto,
-            onPickPhotoUri = viewModel::loadPhotoFromUri,
-            onLabelChanged = viewModel::setParcelLabel,
-            onHeightChangedMm = viewModel::setHeightMm,
-            onWeightChangedGrams = viewModel::setActualWeightGrams,
-            onLockAndSave = viewModel::lockAndSaveCurrentParcel,
+            onCardCornerMoved = { idx, pt -> onAction(WorkbenchAction.MoveCardCorner(idx, pt)) },
+            onParcelCornerMoved = { idx, pt -> onAction(WorkbenchAction.MoveParcelCorner(idx, pt)) },
+            onLoadSample = { onAction(WorkbenchAction.LoadSampleCalibration) },
+            onResetReticle = { onAction(WorkbenchAction.ResetReticle) },
+            onFreezePhoto = { onAction(WorkbenchAction.SetFrozenPhoto(it)) },
+            onPickPhotoUri = { onAction(WorkbenchAction.LoadPhotoUri(it)) },
+            onLabelChanged = { onAction(WorkbenchAction.SetParcelLabel(it)) },
+            onHeightChangedMm = { onAction(WorkbenchAction.SetHeightMm(it)) },
+            onWeightChangedGrams = { onAction(WorkbenchAction.SetActualWeightGrams(it)) },
+            onLockAndSave = { onAction(WorkbenchAction.LockAndSaveParcel) },
             modifier = contentMod,
         )
 
         WorkbenchMode.RATES_CUTDOWN -> RatesAndCutdownScreen(
             state = state,
-            onTrimChangedMm = viewModel::setTrimMm,
-            onUnfoldChanged = viewModel::setUnfoldProgress,
-            onShareText = { viewModel.shareSingleTextQuote(context) },
-            onExportCsv = { viewModel.exportCsvAndShare(context, singleActiveOnly = true) },
-            onExportPdf = { viewModel.exportPdfPackingSlip(context) },
+            onTrimChangedMm = { onAction(WorkbenchAction.SetTrimMm(it)) },
+            onUnfoldChanged = { onAction(WorkbenchAction.SetUnfoldProgress(it)) },
+            onShareText = { onAction(WorkbenchAction.ShareTextSpec(context)) },
+            onExportCsv = { onAction(WorkbenchAction.ExportCsv(context, singleActiveOnly = true)) },
+            onExportPdf = { onAction(WorkbenchAction.ExportPdf(context)) },
             modifier = contentMod,
         )
 
         WorkbenchMode.BATCH_AI -> BatchAndAiScreen(
             state = state,
-            onAiNotesChanged = viewModel::setAiItemNotes,
-            onAiFragileChanged = viewModel::setAiFragileFlag,
-            onRunAiPacker = viewModel::runAiPacker,
-            onApplyAiBox = viewModel::applyAiRecommendationToWorkbench,
-            onToggleBatchItem = viewModel::toggleBatchItem,
-            onAddCustomCarrier = viewModel::addCustomCarrier,
-            onDeleteCustomCarrier = viewModel::deleteCustomCarrier,
-            onOpenPaywall = { viewModel.setShowPaywallSheet(true) },
+            onAiNotesChanged = { onAction(WorkbenchAction.SetAiNotes(it)) },
+            onAiFragileChanged = { onAction(WorkbenchAction.SetAiFragile(it)) },
+            onRunAiPacker = { onAction(WorkbenchAction.RunAiPacker) },
+            onApplyAiBox = { onAction(WorkbenchAction.ApplyAiBox(it)) },
+            onToggleBatchItem = { onAction(WorkbenchAction.ToggleBatchItem(it)) },
+            onAddCustomCarrier = { n, d, r -> onAction(WorkbenchAction.AddCustomCarrier(n, d, r)) },
+            onDeleteCustomCarrier = { onAction(WorkbenchAction.DeleteCustomCarrier(it)) },
+            onOpenPaywall = { onAction(WorkbenchAction.SetPaywallVisible(true)) },
             modifier = contentMod,
         )
 
         WorkbenchMode.LOGBOOK -> LogbookAndSettingsScreen(
             state = state,
-            onSearchChanged = viewModel::setLogbookSearchQuery,
-            onRequestDelete = viewModel::requestDeleteMeasurement,
-            onConfirmDelete = viewModel::confirmDeleteMeasurement,
-            onExportAllCsv = { viewModel.exportCsvAndShare(context, singleActiveOnly = false) },
-            onExportBackupJson = { viewModel.exportBackupJson(context) },
-            onImportBackupUri = viewModel::importBackupJson,
-            onToggleUnitSystem = viewModel::toggleUnitSystem,
-            onToggleDynamicColor = viewModel::setDynamicColorEnabled,
-            onToggleProPreview = viewModel::setDebugProPreviewEnabled,
-            onLaunchPlan = viewModel::launchProPurchase,
-            onRestorePurchases = viewModel::restorePurchases,
+            onSearchChanged = { onAction(WorkbenchAction.SetLogbookSearch(it)) },
+            onRequestDelete = { onAction(WorkbenchAction.RequestDeleteMeasurement(it)) },
+            onConfirmDelete = { onAction(WorkbenchAction.ConfirmDeleteMeasurement) },
+            onExportAllCsv = { onAction(WorkbenchAction.ExportCsv(context, singleActiveOnly = false)) },
+            onExportBackupJson = { onAction(WorkbenchAction.ExportJsonBackup(context)) },
+            onImportBackupUri = { onAction(WorkbenchAction.ImportJsonBackup(it)) },
+            onToggleUnitSystem = { onAction(WorkbenchAction.ToggleUnitSystem) },
+            onToggleDynamicColor = { onAction(WorkbenchAction.SetDynamicColor(it)) },
+            onToggleProPreview = { onAction(WorkbenchAction.SetProPreview(it)) },
+            onLaunchPlan = { act, plan -> onAction(WorkbenchAction.LaunchPlan(act, plan)) },
+            onRestorePurchases = { onAction(WorkbenchAction.RestorePurchases) },
             onSignInGoogle = {
                 val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
                 val webClientId = if (resId != 0) context.getString(resId) else ""
-                viewModel.signInWithGoogle(context, webClientId)
+                onAction(WorkbenchAction.SignInGoogle(context, webClientId))
             },
-            onSignOutGoogle = viewModel::signOutCloud,
-            onSyncNow = viewModel::syncNowToCloud,
+            onSignOutGoogle = { onAction(WorkbenchAction.SignOutCloud) },
+            onSyncNow = { onAction(WorkbenchAction.SyncNowToCloud) },
             modifier = contentMod,
         )
     }

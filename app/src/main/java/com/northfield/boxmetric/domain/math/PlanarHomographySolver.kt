@@ -20,9 +20,6 @@ object PlanarHomographySolver {
     private const val SINGULAR_EPSILON = 1e-10
     private const val MAX_ASPECT_DISTORTION_PCT = 45.0
 
-    /**
-     * Default normalized viewport card corners [TL, TR, BR, BL] and parcel footprint corners [TL, TR, BR, BL].
-     */
     val defaultCardCorners: List<NormalizedPoint> = listOf(
         NormalizedPoint(0.16f, 0.62f),
         NormalizedPoint(0.36f, 0.62f),
@@ -42,19 +39,19 @@ object PlanarHomographySolver {
         parcelCorners: List<NormalizedPoint>,
         viewportAspectRatio: Double = 1.0,
     ): HomographyCalibrationResult {
-        if (cardCorners.size != 4 || parcelCorners.size != 4) {
-            return invalidResult("Expected 4 card corners and 4 parcel corners")
-        }
-
         val scaledCard = cardCorners.map { it.x.toDouble() * viewportAspectRatio to it.y.toDouble() }
         val scaledParcel = parcelCorners.map { it.x.toDouble() * viewportAspectRatio to it.y.toDouble() }
 
-        if (!isStrictlyConvexQuad(scaledCard)) {
-            return invalidResult("Card corners must form a convex quadrilateral")
+        val invalidMessage = when {
+            cardCorners.size != 4 || parcelCorners.size != 4 ->
+                "Expected 4 card corners and 4 parcel corners"
+            !isStrictlyConvexQuad(scaledCard) ->
+                "Card corners must form a convex quadrilateral"
+            !isStrictlyConvexQuad(scaledParcel) ->
+                "Parcel corners must form a convex quadrilateral"
+            else -> null
         }
-        if (!isStrictlyConvexQuad(scaledParcel)) {
-            return invalidResult("Parcel corners must form a convex quadrilateral")
-        }
+        if (invalidMessage != null) return invalidResult(invalidMessage)
 
         val worldCard = listOf(
             0.0 to 0.0,
@@ -62,14 +59,22 @@ object PlanarHomographySolver {
             CARD_LENGTH_MM to CARD_WIDTH_MM,
             0.0 to CARD_WIDTH_MM,
         )
-
         val h = computeHomography(scaledCard, worldCard)
             ?: return invalidResult("Singular card homography matrix")
 
-        val worldParcel = scaledParcel.map { (u, v) ->
-            projectPoint(h, u, v) ?: return invalidResult("Parcel point maps near infinity")
+        val worldParcel = scaledParcel.mapNotNull { (u, v) -> projectPoint(h, u, v) }
+        return if (worldParcel.size != 4) {
+            invalidResult("Parcel point maps near infinity")
+        } else {
+            buildMeasurementResult(h, scaledCard, worldParcel)
         }
+    }
 
+    private fun buildMeasurementResult(
+        h: DoubleArray,
+        scaledCard: List<Pair<Double, Double>>,
+        worldParcel: List<Pair<Double, Double>>,
+    ): HomographyCalibrationResult {
         val topEdge = distance(worldParcel[0], worldParcel[1])
         val bottomEdge = distance(worldParcel[3], worldParcel[2])
         val leftEdge = distance(worldParcel[0], worldParcel[3])
@@ -122,17 +127,11 @@ object PlanarHomographySolver {
             a[r1][0] = u
             a[r1][1] = v
             a[r1][2] = 1.0
-            a[r1][3] = 0.0
-            a[r1][4] = 0.0
-            a[r1][5] = 0.0
             a[r1][6] = -u * x
             a[r1][7] = -v * x
             b[r1] = x
 
             val r2 = 2 * i + 1
-            a[r2][0] = 0.0
-            a[r2][1] = 0.0
-            a[r2][2] = 0.0
             a[r2][3] = u
             a[r2][4] = v
             a[r2][5] = 1.0
@@ -141,12 +140,19 @@ object PlanarHomographySolver {
             b[r2] = y
         }
 
-        val h8 = solveLinearSystem(a, b) ?: return null
-        return doubleArrayOf(
-            h8[0], h8[1], h8[2],
-            h8[3], h8[4], h8[5],
-            h8[6], h8[7], 1.0,
-        )
+        return solveLinearSystem(a, b)?.let { h8 ->
+            doubleArrayOf(
+                h8[0],
+                h8[1],
+                h8[2],
+                h8[3],
+                h8[4],
+                h8[5],
+                h8[6],
+                h8[7],
+                1.0,
+            )
+        }
     }
 
     fun projectPoint(
@@ -154,13 +160,18 @@ object PlanarHomographySolver {
         u: Double,
         v: Double,
     ): Pair<Double, Double>? {
-        if (h.size != 9) return null
-        val w = h[6] * u + h[7] * v + h[8]
-        if (abs(w) < SINGULAR_EPSILON) return null
-        val x = (h[0] * u + h[1] * v + h[2]) / w
-        val y = (h[3] * u + h[4] * v + h[5]) / w
-        if (!x.isFinite() || !y.isFinite()) return null
-        return x to y
+        var projected: Pair<Double, Double>? = null
+        if (h.size == 9) {
+            val w = h[6] * u + h[7] * v + h[8]
+            if (abs(w) >= SINGULAR_EPSILON) {
+                val x = (h[0] * u + h[1] * v + h[2]) / w
+                val y = (h[3] * u + h[4] * v + h[5]) / w
+                if (x.isFinite() && y.isFinite()) {
+                    projected = x to y
+                }
+            }
+        }
+        return projected
     }
 
     private fun solveLinearSystem(
@@ -170,39 +181,59 @@ object PlanarHomographySolver {
         val n = rhs.size
         val a = Array(n) { row -> matrix[row].copyOf() }
         val b = rhs.copyOf()
+        var singular = false
 
         for (col in 0 until n) {
-            var pivotRow = col
-            var maxVal = abs(a[col][col])
-            for (row in col + 1 until n) {
-                val candidate = abs(a[row][col])
-                if (candidate > maxVal) {
-                    maxVal = candidate
-                    pivotRow = row
-                }
+            val pivotRow = findPivotRow(a, col, n)
+            if (abs(a[pivotRow][col]) < SINGULAR_EPSILON) {
+                singular = true
+                break
             }
-            if (maxVal < SINGULAR_EPSILON) return null
+            swapRows(a, b, col, pivotRow)
+            eliminateColumn(a, b, col, n)
+        }
 
-            if (pivotRow != col) {
-                val tmpRow = a[col]
-                a[col] = a[pivotRow]
-                a[pivotRow] = tmpRow
-                val tmpB = b[col]
-                b[col] = b[pivotRow]
-                b[pivotRow] = tmpB
+        return if (singular) null else backSubstitute(a, b, n)
+    }
+
+    private fun findPivotRow(a: Array<DoubleArray>, col: Int, n: Int): Int {
+        var pivotRow = col
+        var maxVal = abs(a[col][col])
+        for (row in col + 1 until n) {
+            val candidate = abs(a[row][col])
+            if (candidate > maxVal) {
+                maxVal = candidate
+                pivotRow = row
             }
+        }
+        return pivotRow
+    }
 
-            val pivot = a[col][col]
-            for (row in col + 1 until n) {
-                val factor = a[row][col] / pivot
-                if (factor == 0.0) continue
+    private fun swapRows(a: Array<DoubleArray>, b: DoubleArray, r1: Int, r2: Int) {
+        if (r1 != r2) {
+            val tmpRow = a[r1]
+            a[r1] = a[r2]
+            a[r2] = tmpRow
+            val tmpB = b[r1]
+            b[r1] = b[r2]
+            b[r2] = tmpB
+        }
+    }
+
+    private fun eliminateColumn(a: Array<DoubleArray>, b: DoubleArray, col: Int, n: Int) {
+        val pivot = a[col][col]
+        for (row in col + 1 until n) {
+            val factor = a[row][col] / pivot
+            if (factor != 0.0) {
                 for (j in col until n) {
                     a[row][j] -= factor * a[col][j]
                 }
                 b[row] -= factor * b[col]
             }
         }
+    }
 
+    private fun backSubstitute(a: Array<DoubleArray>, b: DoubleArray, n: Int): DoubleArray? {
         val x = DoubleArray(n)
         for (row in n - 1 downTo 0) {
             var sum = b[row]
@@ -220,6 +251,7 @@ object PlanarHomographySolver {
         if (pts.size != 4) return false
         var sign = 0
         var area = 0.0
+        var valid = true
         for (i in 0 until 4) {
             val p0 = pts[i]
             val p1 = pts[(i + 1) % 4]
@@ -227,15 +259,18 @@ object PlanarHomographySolver {
             area += p0.first * p1.second - p1.first * p0.second
             val cross = (p1.first - p0.first) * (p2.second - p1.second) -
                 (p1.second - p0.second) * (p2.first - p1.first)
-            if (abs(cross) < 1e-9) return false
-            val curSign = if (cross > 0) 1 else -1
-            if (sign == 0) {
-                sign = curSign
-            } else if (sign != curSign) {
-                return false
+            val curSign = when {
+                abs(cross) < 1e-9 -> 0
+                cross > 0 -> 1
+                else -> -1
             }
+            if (curSign == 0 || (sign != 0 && sign != curSign)) {
+                valid = false
+                break
+            }
+            sign = curSign
         }
-        return abs(area) * 0.5 > MIN_AREA_THRESHOLD
+        return valid && abs(area) * 0.5 > MIN_AREA_THRESHOLD
     }
 
     private fun distance(
