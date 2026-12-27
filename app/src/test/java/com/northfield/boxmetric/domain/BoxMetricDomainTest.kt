@@ -18,6 +18,7 @@ import com.northfield.boxmetric.ui.theme.DarkOnSurface
 import com.northfield.boxmetric.ui.theme.DarkOnSurfaceVariant
 import com.northfield.boxmetric.ui.theme.DarkPrimary
 import com.northfield.boxmetric.ui.theme.DarkSecondary
+import com.northfield.boxmetric.ui.theme.DarkSecondaryContainer
 import com.northfield.boxmetric.ui.theme.DarkSurface
 import com.northfield.boxmetric.ui.theme.LightBackground
 import com.northfield.boxmetric.ui.theme.LightError
@@ -29,6 +30,7 @@ import com.northfield.boxmetric.ui.theme.LightOnSurfaceVariant
 import com.northfield.boxmetric.ui.theme.LightPrimary
 import com.northfield.boxmetric.ui.theme.LightSecondary
 import com.northfield.boxmetric.ui.theme.LightSurface
+import com.northfield.boxmetric.ui.theme.LightSurfaceContainer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
