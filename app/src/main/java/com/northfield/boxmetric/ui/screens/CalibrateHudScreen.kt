@@ -155,7 +155,7 @@ private fun CalibrateViewportBox(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(300.dp)
+            .height(250.dp)
             .clip(RoundedCornerShape(14.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh),

@@ -1,6 +1,7 @@
 package com.northfield.boxmetric.ui
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -21,20 +22,24 @@ class BoxMetricRobolectricUiTest {
     @Test
     fun coldStartDisplaysCalibratorAndSavesParcelIntoCutdownWorkbench() {
         composeRule.onNodeWithTag("canvas_homography_calibrator").assertIsDisplayed()
-        composeRule.onNodeWithTag("txt_live_dimensions").assertIsDisplayed()
+        composeRule.onNodeWithTag("txt_live_dimensions").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag("btn_load_sample").performScrollTo().performClick()
         composeRule.onNodeWithTag("btn_lock_parcel").performScrollTo().performClick()
+        composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("canvas_3d_box_unfold").assertIsDisplayed()
-        composeRule.onNodeWithTag("txt_cutdown_savings_usd").assertIsDisplayed()
+        composeRule.onNodeWithTag("canvas_3d_box_unfold").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("txt_cutdown_savings_usd").performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun unitToggleSwitchesImperialAndMetric() {
         composeRule.onNodeWithTag("btn_header_unit_toggle").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("txt_live_dimensions").assertIsDisplayed()
+        composeRule.onNodeWithTag("txt_live_dimensions")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("cm", substring = true)
     }
 
     @Test

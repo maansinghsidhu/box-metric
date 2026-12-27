@@ -44,21 +44,19 @@ data class ParcelMeasurementEntity(
     )
 
     companion object {
-        fun fromDomain(record: ParcelMeasurementRecord): ParcelMeasurementEntity {
-            return ParcelMeasurementEntity(
-                id = record.id,
-                label = record.label,
-                lengthMm = record.lengthMm,
-                widthMm = record.widthMm,
-                heightMm = record.heightMm,
-                actualWeightGrams = record.actualWeightGrams,
-                bestCarrierName = record.bestCarrierName,
-                billableWeightLb = record.billableWeightLb,
-                estimatedSavingsUsd = record.estimatedSavingsUsd,
-                calibrationSource = record.calibrationSource,
-                createdAtEpochMs = record.createdAtEpochMs,
-            )
-        }
+        fun fromDomain(record: ParcelMeasurementRecord): ParcelMeasurementEntity = ParcelMeasurementEntity(
+            id = record.id,
+            label = record.label,
+            lengthMm = record.lengthMm,
+            widthMm = record.widthMm,
+            heightMm = record.heightMm,
+            actualWeightGrams = record.actualWeightGrams,
+            bestCarrierName = record.bestCarrierName,
+            billableWeightLb = record.billableWeightLb,
+            estimatedSavingsUsd = record.estimatedSavingsUsd,
+            calibrationSource = record.calibrationSource,
+            createdAtEpochMs = record.createdAtEpochMs,
+        )
     }
 }
 
@@ -207,14 +205,12 @@ abstract class BoxMetricDatabase : RoomDatabase() {
         @Volatile
         private var instance: BoxMetricDatabase? = null
 
-        fun getInstance(context: Context): BoxMetricDatabase {
-            return instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    BoxMetricDatabase::class.java,
-                    "boxmetric.db",
-                ).build().also { instance = it }
-            }
+        fun getInstance(context: Context): BoxMetricDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(
+                context.applicationContext,
+                BoxMetricDatabase::class.java,
+                "boxmetric.db",
+            ).build().also { instance = it }
         }
     }
 }
