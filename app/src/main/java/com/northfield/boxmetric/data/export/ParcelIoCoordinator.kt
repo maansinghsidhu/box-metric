@@ -136,17 +136,12 @@ class ParcelIoCoordinator(
         val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
         var total = 0
-        var exceeded = false
-        while (true) {
-            val count = stream.read(buf)
-            if (count <= 0) break
-            total += count
-            if (total > maxBytes) {
-                exceeded = true
-                break
-            }
+        var count = stream.read(buf)
+        while (count > 0 && total + count <= maxBytes) {
             out.write(buf, 0, count)
+            total += count
+            count = stream.read(buf)
         }
-        return if (exceeded) null else out.toByteArray().toString(Charsets.UTF_8)
+        return if (count > 0) null else out.toByteArray().toString(Charsets.UTF_8)
     }
 }
