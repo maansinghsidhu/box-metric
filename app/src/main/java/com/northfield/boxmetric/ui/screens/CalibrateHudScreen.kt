@@ -487,6 +487,8 @@ private fun DepthSliderRow(
     }
 }
 
-private fun formatDim(inches: Double, cm: Double, isMetric: Boolean): String {
-    return if (isMetric) String.format(Locale.US, "%.1f cm", cm) else String.format(Locale.US, "%.2f in", inches)
+private fun formatDim(inches: Double, cm: Double, isMetric: Boolean): String = if (isMetric) {
+    String.format(Locale.US, "%.1f cm", cm)
+} else {
+    String.format(Locale.US, "%.2f in", inches)
 }

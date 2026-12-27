@@ -430,92 +430,90 @@ class MainViewModel(
     }
 }
 
-private fun applyCalibrationDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? {
-    return when (action) {
-        is WorkbenchAction.SetMode -> cur.copy(activeMode = action.mode)
-        is WorkbenchAction.MoveCardCorner -> {
-            val list = cur.cardCorners.toMutableList()
-            if (action.index in list.indices) list[action.index] = action.point
-            cur.copy(cardCorners = list)
-        }
-        is WorkbenchAction.MoveParcelCorner -> {
-            val list = cur.parcelCorners.toMutableList()
-            if (action.index in list.indices) list[action.index] = action.point
-            cur.copy(parcelCorners = list)
-        }
-        WorkbenchAction.LoadSampleCalibration -> cur.copy(
-            cardCorners = listOf(
-                NormalizedPoint(0.14f, 0.65f),
-                NormalizedPoint(0.32f, 0.65f),
-                NormalizedPoint(0.32f, 0.76f),
-                NormalizedPoint(0.14f, 0.76f),
-            ),
-            parcelCorners = listOf(
-                NormalizedPoint(0.38f, 0.22f),
-                NormalizedPoint(0.88f, 0.22f),
-                NormalizedPoint(0.88f, 0.66f),
-                NormalizedPoint(0.38f, 0.66f),
-            ),
-            heightMm = 177.8,
-            actualWeightGrams = 1814.37,
-            trimMm = 50.8,
-            parcelLabel = "Sample Carton #204",
-            statusBanner = "Sample parcel loaded onto 85.6×54.0 mm ID-1 reticle",
-        )
-        WorkbenchAction.ResetReticle -> cur.copy(
-            cardCorners = PlanarHomographySolver.defaultCardCorners,
-            parcelCorners = PlanarHomographySolver.defaultParcelCorners,
-            frozenPhoto = null,
-            statusBanner = "Calibration reticle reset",
-        )
-        is WorkbenchAction.SetFrozenPhoto -> cur.copy(frozenPhoto = action.bitmap)
-        is WorkbenchAction.SetParcelLabel -> cur.copy(parcelLabel = action.label.take(64))
-        is WorkbenchAction.SetHeightMm -> {
-            val clamped = action.mm.coerceIn(ParcelDimensionsMm.MIN_DIM_MM, 1200.0)
-            val maxTrim = (clamped - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
-            cur.copy(heightMm = clamped, trimMm = cur.trimMm.coerceAtMost(maxTrim))
-        }
-        is WorkbenchAction.SetActualWeightGrams ->
-            cur.copy(actualWeightGrams = action.grams.coerceIn(50.0, 50_000.0))
-        else -> null
+private fun applyCalibrationDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? = when (action) {
+    is WorkbenchAction.SetMode -> cur.copy(activeMode = action.mode)
+    is WorkbenchAction.MoveCardCorner -> {
+        val list = cur.cardCorners.toMutableList()
+        if (action.index in list.indices) list[action.index] = action.point
+        cur.copy(cardCorners = list)
     }
+    is WorkbenchAction.MoveParcelCorner -> {
+        val list = cur.parcelCorners.toMutableList()
+        if (action.index in list.indices) list[action.index] = action.point
+        cur.copy(parcelCorners = list)
+    }
+    WorkbenchAction.LoadSampleCalibration -> cur.copy(
+        cardCorners = listOf(
+            NormalizedPoint(0.14f, 0.65f),
+            NormalizedPoint(0.32f, 0.65f),
+            NormalizedPoint(0.32f, 0.76f),
+            NormalizedPoint(0.14f, 0.76f),
+        ),
+        parcelCorners = listOf(
+            NormalizedPoint(0.38f, 0.22f),
+            NormalizedPoint(0.88f, 0.22f),
+            NormalizedPoint(0.88f, 0.66f),
+            NormalizedPoint(0.38f, 0.66f),
+        ),
+        heightMm = 177.8,
+        actualWeightGrams = 1814.37,
+        trimMm = 50.8,
+        parcelLabel = "Sample Carton #204",
+        statusBanner = "Sample parcel loaded onto 85.6×54.0 mm ID-1 reticle",
+    )
+    WorkbenchAction.ResetReticle -> cur.copy(
+        cardCorners = PlanarHomographySolver.defaultCardCorners,
+        parcelCorners = PlanarHomographySolver.defaultParcelCorners,
+        frozenPhoto = null,
+        statusBanner = "Calibration reticle reset",
+    )
+    is WorkbenchAction.SetFrozenPhoto -> cur.copy(frozenPhoto = action.bitmap)
+    is WorkbenchAction.SetParcelLabel -> cur.copy(parcelLabel = action.label.take(64))
+    is WorkbenchAction.SetHeightMm -> {
+        val clamped = action.mm.coerceIn(ParcelDimensionsMm.MIN_DIM_MM, 1200.0)
+        val maxTrim = (clamped - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
+        cur.copy(heightMm = clamped, trimMm = cur.trimMm.coerceAtMost(maxTrim))
+    }
+    is WorkbenchAction.SetActualWeightGrams ->
+        cur.copy(actualWeightGrams = action.grams.coerceIn(50.0, 50_000.0))
+    else -> null
 }
 
-private fun applyWorkbenchMetaDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? {
-    return when (action) {
-        is WorkbenchAction.SetTrimMm -> {
-            val maxTrim = (cur.heightMm - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
-            cur.copy(trimMm = action.mm.coerceIn(0.0, maxTrim))
-        }
-        is WorkbenchAction.SetUnfoldProgress -> cur.copy(unfoldProgress = action.progress.coerceIn(0f, 1f))
-        is WorkbenchAction.SetPaywallVisible -> cur.copy(showPaywallSheet = action.visible)
-        is WorkbenchAction.SetAiNotes -> cur.copy(aiItemNotes = action.notes.take(240))
-        is WorkbenchAction.SetAiFragile -> cur.copy(aiFragileFlag = action.fragile)
-        is WorkbenchAction.ApplyAiBox -> {
-            val rec = action.recommendation
-            val dims = ParcelDimensionsMm.fromInches(rec.boxLengthIn, rec.boxWidthIn, rec.boxHeightIn, 2.5)
-            cur.copy(
-                heightMm = dims.heightMm,
-                actualWeightGrams = dims.actualWeightGrams,
-                parcelLabel = rec.recommendedBoxName.take(40),
-                activeMode = WorkbenchMode.RATES_CUTDOWN,
-                statusBanner = "Loaded AI box '${rec.recommendedBoxName}'",
-            )
-        }
-        is WorkbenchAction.ToggleBatchItem -> {
-            val next = cur.selectedBatchIds.toMutableSet()
-            if (!next.add(action.id)) next.remove(action.id)
-            cur.copy(selectedBatchIds = next)
-        }
-        is WorkbenchAction.SetLogbookSearch -> cur.copy(logbookSearchQuery = action.query.take(64))
-        is WorkbenchAction.RequestDeleteMeasurement -> cur.copy(pendingDeleteId = action.id)
-        WorkbenchAction.DismissBanner -> cur.copy(statusBanner = null)
-        else -> null
+private fun applyWorkbenchMetaDraft(cur: DraftInputs, action: WorkbenchAction): DraftInputs? = when (action) {
+    is WorkbenchAction.SetTrimMm -> {
+        val maxTrim = (cur.heightMm - ParcelDimensionsMm.MIN_DIM_MM).coerceAtLeast(0.0)
+        cur.copy(trimMm = action.mm.coerceIn(0.0, maxTrim))
     }
+    is WorkbenchAction.SetUnfoldProgress -> cur.copy(unfoldProgress = action.progress.coerceIn(0f, 1f))
+    is WorkbenchAction.SetPaywallVisible -> cur.copy(showPaywallSheet = action.visible)
+    is WorkbenchAction.SetAiNotes -> cur.copy(aiItemNotes = action.notes.take(240))
+    is WorkbenchAction.SetAiFragile -> cur.copy(aiFragileFlag = action.fragile)
+    is WorkbenchAction.ApplyAiBox -> {
+        val rec = action.recommendation
+        val dims = ParcelDimensionsMm.fromInches(rec.boxLengthIn, rec.boxWidthIn, rec.boxHeightIn, 2.5)
+        cur.copy(
+            heightMm = dims.heightMm,
+            actualWeightGrams = dims.actualWeightGrams,
+            parcelLabel = rec.recommendedBoxName.take(40),
+            activeMode = WorkbenchMode.RATES_CUTDOWN,
+            statusBanner = "Loaded AI box '${rec.recommendedBoxName}'",
+        )
+    }
+    is WorkbenchAction.ToggleBatchItem -> {
+        val next = cur.selectedBatchIds.toMutableSet()
+        if (!next.add(action.id)) next.remove(action.id)
+        cur.copy(selectedBatchIds = next)
+    }
+    is WorkbenchAction.SetLogbookSearch -> cur.copy(logbookSearchQuery = action.query.take(64))
+    is WorkbenchAction.RequestDeleteMeasurement -> cur.copy(pendingDeleteId = action.id)
+    WorkbenchAction.DismissBanner -> cur.copy(statusBanner = null)
+    else -> null
 }
 
-private fun toggledUnitSystem(current: UnitSystem): UnitSystem {
-    return if (current == UnitSystem.IMPERIAL_IN_LB) UnitSystem.METRIC_CM_KG else UnitSystem.IMPERIAL_IN_LB
+private fun toggledUnitSystem(current: UnitSystem): UnitSystem = if (current == UnitSystem.IMPERIAL_IN_LB) {
+    UnitSystem.METRIC_CM_KG
+} else {
+    UnitSystem.IMPERIAL_IN_LB
 }
 
 private fun buildCustomCarrierEntity(action: WorkbenchAction.AddCustomCarrier): CustomCarrierEntity? {
@@ -553,12 +551,13 @@ private fun buildMeasurementRecord(state: WorkbenchUiState): ParcelMeasurementRe
     )
 }
 
-private fun formatWidgetDimensions(dims: ParcelDimensionsMm, unitSystem: UnitSystem): String {
-    return if (unitSystem == UnitSystem.IMPERIAL_IN_LB) {
-        String.format(Locale.US, "%.1f × %.1f × %.1f in", dims.lengthIn, dims.widthIn, dims.heightIn)
-    } else {
-        String.format(Locale.US, "%.0f × %.0f × %.0f cm", dims.lengthCm, dims.widthCm, dims.heightCm)
-    }
+private fun formatWidgetDimensions(
+    dims: ParcelDimensionsMm,
+    unitSystem: UnitSystem,
+): String = if (unitSystem == UnitSystem.IMPERIAL_IN_LB) {
+    String.format(Locale.US, "%.1f × %.1f × %.1f in", dims.lengthIn, dims.widthIn, dims.heightIn)
+} else {
+    String.format(Locale.US, "%.0f × %.0f × %.0f cm", dims.lengthCm, dims.widthCm, dims.heightCm)
 }
 
 private fun assembleWorkbenchUiState(draft: DraftInputs, persisted: PersistedSnapshot): WorkbenchUiState {
