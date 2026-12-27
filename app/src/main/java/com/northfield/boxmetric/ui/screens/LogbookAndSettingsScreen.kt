@@ -1,6 +1,8 @@
 package com.northfield.boxmetric.ui.screens
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -282,7 +284,7 @@ fun ProSubscriptionCard(
     onLaunchPlan: (Activity, ProPlanType) -> Unit,
     onRestorePurchases: () -> Unit,
 ) {
-    val activity = LocalContext.current as? Activity
+    val activity = LocalContext.current.findActivity()
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -552,4 +554,10 @@ private fun CloudSyncActionsRow(
             Text(stringResource(R.string.action_privacy_policy))
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

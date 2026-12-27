@@ -12,7 +12,9 @@ import com.northfield.boxmetric.domain.model.ParcelMeasurementRecord
 import com.northfield.boxmetric.ui.WorkbenchUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 
 class ParcelIoCoordinator(
     private val appContext: Context,
@@ -29,8 +31,7 @@ class ParcelIoCoordinator(
     suspend fun readBoundedBackupJson(uri: Uri): Result<ParcelBackupBundle> = withContext(Dispatchers.IO) {
         val raw = runCatching {
             appContext.contentResolver.openInputStream(uri)?.use { stream ->
-                val bytes = stream.readNBytes(ParcelExportCodec.MAX_IMPORT_BYTES + 1)
-                if (bytes.size > ParcelExportCodec.MAX_IMPORT_BYTES) null else bytes.toString(Charsets.UTF_8)
+                readBoundedUtf8(stream, ParcelExportCodec.MAX_IMPORT_BYTES)
             }
         }.getOrNull()
 
@@ -129,5 +130,23 @@ class ParcelIoCoordinator(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runCatching { context.startActivity(Intent.createChooser(intent, chooserTitle)) }
+    }
+
+    private fun readBoundedUtf8(stream: InputStream, maxBytes: Int): String? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        var exceeded = false
+        while (true) {
+            val count = stream.read(buf)
+            if (count <= 0) break
+            total += count
+            if (total > maxBytes) {
+                exceeded = true
+                break
+            }
+            out.write(buf, 0, count)
+        }
+        return if (exceeded) null else out.toByteArray().toString(Charsets.UTF_8)
     }
 }
