@@ -361,7 +361,7 @@ private fun ProFooterControls(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TextButton(
@@ -375,27 +375,30 @@ private fun ProFooterControls(
                 text = msg,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
         }
     }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.label_debug_pro_preview), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = stringResource(R.string.desc_debug_pro_preview),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+    if (BuildConfig.DEBUG) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.label_debug_pro_preview), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = stringResource(R.string.desc_debug_pro_preview),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(
+                checked = state.preferences.debugProPreviewEnabled,
+                onCheckedChange = onToggleProPreview,
+                modifier = Modifier.testTag("switch_pro_preview"),
             )
         }
-        Switch(
-            checked = state.preferences.debugProPreviewEnabled,
-            onCheckedChange = onToggleProPreview,
-            modifier = Modifier.testTag("switch_pro_preview"),
-        )
     }
 }
 
@@ -417,9 +420,10 @@ private fun PlanRowButton(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title)
+                Text(title, modifier = Modifier.weight(1f))
                 Text(price)
             }
         }
@@ -433,9 +437,10 @@ private fun PlanRowButton(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(title)
+                Text(title, modifier = Modifier.weight(1f))
                 Text(price)
             }
         }

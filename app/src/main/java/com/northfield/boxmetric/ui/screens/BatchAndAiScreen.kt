@@ -35,7 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -120,10 +120,14 @@ private fun AiPackerCard(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.label_fragile_void_fill), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = stringResource(R.string.label_fragile_void_fill),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f),
+                )
                 Switch(
                     checked = state.aiFragileFlag,
                     onCheckedChange = onAiFragileChanged,
@@ -161,10 +165,13 @@ private fun AiPackerCard(
 private fun AiPackerHeader(isProActive: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.title_ai_table_packer), style = MaterialTheme.typography.titleMedium)
@@ -327,9 +334,9 @@ private fun CustomCarrierProfilesCard(
     onDeleteCustomCarrier: (String) -> Unit,
     onOpenPaywall: () -> Unit,
 ) {
-    var name by remember { mutableStateOf("") }
-    var divisorText by remember { mutableStateOf("194") }
-    var rateText by remember { mutableStateOf("1.25") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var divisorText by rememberSaveable { mutableStateOf("194") }
+    var rateText by rememberSaveable { mutableStateOf("1.25") }
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,

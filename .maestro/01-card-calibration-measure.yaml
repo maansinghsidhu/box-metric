@@ -1,0 +1,43 @@
+appId: com.northfield.boxmetric
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "canvas_homography_calibrator"
+    timeout: 15000
+- assertVisible:
+    id: "txt_calibration_status"
+- tapOn:
+    id: "btn_header_unit_toggle"
+- scrollUntilVisible:
+    element:
+      id: "txt_live_dimensions"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "txt_live_dimensions"
+- tapOn:
+    id: "btn_header_unit_toggle"
+- scrollUntilVisible:
+    element:
+      id: "btn_load_sample"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "btn_load_sample"
+- takeScreenshot: "01_calibrate_sample"
+- scrollUntilVisible:
+    element:
+      id: "btn_lock_parcel"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "btn_lock_parcel"
+- extendedWaitUntil:
+    visible:
+      id: "canvas_3d_box_unfold"
+    timeout: 12000
+- assertVisible:
+    id: "txt_volume_girth"
+- takeScreenshot: "01_cutdown_after_save"

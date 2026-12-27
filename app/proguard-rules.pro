@@ -16,9 +16,15 @@
 -keepclasseswithmembers class com.northfield.boxmetric.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-if @kotlinx.serialization.Serializable class *
+-keep class <1>$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
 # Room Database
--keep class * extends androidx.room.RoomDatabase
+-keep class * extends androidx.room.RoomDatabase {
+    <init>();
+}
 -dontwarn androidx.room.paging.**
 
 # Google Play Billing Library v8

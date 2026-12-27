@@ -69,6 +69,7 @@ fun CameraHudViewfinder(
     }
 
     DisposableEffect(lifecycleOwner, hasCameraPermission) {
+        var isDisposed = false
         var boundProvider: ProcessCameraProvider? = null
         val providerFuture = runCatching { ProcessCameraProvider.getInstance(context) }.getOrNull()
         if (providerFuture == null) {
@@ -80,30 +81,23 @@ fun CameraHudViewfinder(
         val listener = Runnable {
             runCatching {
                 val provider = providerFuture.get()
-                boundProvider = provider
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
+                if (isDisposed) {
+                    provider.unbindAll()
+                } else {
+                    boundProvider = provider
+                    onImageCaptureReady(bindCameraUseCases(provider, lifecycleOwner, previewView))
                 }
-                val capture = ImageCapture.Builder()
-                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                    .build()
-
-                provider.unbindAll()
-                provider.bindToLifecycle(
-                    lifecycleOwner,
-                    CameraSelector.DEFAULT_BACK_CAMERA,
-                    preview,
-                    capture,
-                )
-                onImageCaptureReady(capture)
             }.onFailure {
-                onImageCaptureReady(null)
-                onCameraUnavailable()
+                if (!isDisposed) {
+                    onImageCaptureReady(null)
+                    onCameraUnavailable()
+                }
             }
         }
         providerFuture.addListener(listener, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            isDisposed = true
             runCatching { boundProvider?.unbindAll() }
             onImageCaptureReady(null)
         }
@@ -113,6 +107,28 @@ fun CameraHudViewfinder(
         factory = { previewView },
         modifier = modifier.fillMaxSize(),
     )
+}
+
+private fun bindCameraUseCases(
+    provider: ProcessCameraProvider,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    previewView: PreviewView,
+): ImageCapture {
+    val preview = Preview.Builder().build().also {
+        it.surfaceProvider = previewView.surfaceProvider
+    }
+    val capture = ImageCapture.Builder()
+        .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+        .build()
+
+    provider.unbindAll()
+    provider.bindToLifecycle(
+        lifecycleOwner,
+        CameraSelector.DEFAULT_BACK_CAMERA,
+        preview,
+        capture,
+    )
+    return capture
 }
 
 fun captureFrameBitmap(

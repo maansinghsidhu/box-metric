@@ -58,6 +58,7 @@ val BoxMetricTypography = Typography(
         fontWeight = FontWeight.SemiBold,
         fontSize = 15.sp,
         lineHeight = 20.sp,
+        fontFeatureSettings = "tnum",
     ),
     bodyLarge = TextStyle(
         fontFamily = InterFamily,
@@ -70,6 +71,7 @@ val BoxMetricTypography = Typography(
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 18.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelLarge = TextStyle(
         fontFamily = SpaceGroteskFamily,

@@ -108,10 +108,14 @@ private fun IsometricCutdownCard(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.title_3d_box_cutdown), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = stringResource(R.string.title_3d_box_cutdown),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
                 Text(
                     text = if (isMetric) {
                         String.format(Locale.US, "%.2f L · L+G %.1f cm", dims.liters, dims.lengthPlusGirthCm)
@@ -158,8 +162,15 @@ private fun CutdownTrimSliderSection(
     isMetric: Boolean,
     onTrimChangedMm: (Double) -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(Icons.Default.ContentCut, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.width(6.dp))
             Text(

@@ -18,6 +18,7 @@ import com.northfield.boxmetric.ui.theme.DarkOnSurface
 import com.northfield.boxmetric.ui.theme.DarkOnSurfaceVariant
 import com.northfield.boxmetric.ui.theme.DarkPrimary
 import com.northfield.boxmetric.ui.theme.DarkSecondary
+import com.northfield.boxmetric.ui.theme.DarkSecondaryContainer
 import com.northfield.boxmetric.ui.theme.DarkSurface
 import com.northfield.boxmetric.ui.theme.LightBackground
 import com.northfield.boxmetric.ui.theme.LightError
@@ -29,6 +30,7 @@ import com.northfield.boxmetric.ui.theme.LightOnSurfaceVariant
 import com.northfield.boxmetric.ui.theme.LightPrimary
 import com.northfield.boxmetric.ui.theme.LightSecondary
 import com.northfield.boxmetric.ui.theme.LightSurface
+import com.northfield.boxmetric.ui.theme.LightSurfaceContainer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -183,13 +185,16 @@ class BoxMetricDomainTest {
         val pairs = listOf(
             "LightPrimary/OnPrimary" to (LightPrimary to LightOnPrimary),
             "LightPrimary/Background" to (LightPrimary to LightBackground),
+            "LightPrimary/SurfaceContainer" to (LightPrimary to LightSurfaceContainer),
             "LightSecondary/OnSecondary" to (LightSecondary to LightOnSecondary),
             "LightSecondary/Background" to (LightSecondary to LightBackground),
+            "LightSecondary/SurfaceContainer" to (LightSecondary to LightSurfaceContainer),
             "LightOnSurface/Surface" to (LightOnSurface to LightSurface),
             "LightOnSurfaceVariant/Surface" to (LightOnSurfaceVariant to LightSurface),
             "LightError/OnError" to (LightError to LightOnError),
             "DarkPrimary/OnPrimary" to (DarkPrimary to DarkOnPrimary),
             "DarkPrimary/Background" to (DarkPrimary to DarkBackground),
+            "DarkPrimary/SecondaryContainer" to (DarkPrimary to DarkSecondaryContainer),
             "DarkSecondary/OnSecondary" to (DarkSecondary to DarkOnSecondary),
             "DarkSecondary/Background" to (DarkSecondary to DarkBackground),
             "DarkOnSurface/Surface" to (DarkOnSurface to DarkSurface),
