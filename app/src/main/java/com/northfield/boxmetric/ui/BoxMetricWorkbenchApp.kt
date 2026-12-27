@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CameraEnhance
@@ -43,6 +45,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.northfield.boxmetric.R
 import com.northfield.boxmetric.data.billing.ProPlanType
@@ -72,7 +75,12 @@ fun BoxMetricWorkbenchApp(
 
     if (state.showPaywallSheet) {
         ModalBottomSheet(onDismissRequest = { viewModel.onAction(WorkbenchAction.SetPaywallVisible(false)) }) {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Column(
+                modifier = Modifier
+                    .semantics { testTagsAsResourceId = true }
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
                 ProSubscriptionCard(
                     state = state,
                     onToggleProPreview = { viewModel.onAction(WorkbenchAction.SetProPreview(it)) },
@@ -208,12 +216,23 @@ private fun WorkbenchTelemetryHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Text(
                     text = stringResource(R.string.subtitle_hud_workbench),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -268,28 +287,36 @@ private fun WorkbenchModeRail(
             selected = activeMode == WorkbenchMode.CALIBRATE,
             onClick = { onSelectMode(WorkbenchMode.CALIBRATE) },
             icon = { Icon(Icons.Default.CameraEnhance, contentDescription = null) },
-            label = { Text(stringResource(R.string.nav_calibrate)) },
+            label = {
+                Text(stringResource(R.string.nav_calibrate), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             modifier = Modifier.testTag("nav_calibrate"),
         )
         NavigationBarItem(
             selected = activeMode == WorkbenchMode.RATES_CUTDOWN,
             onClick = { onSelectMode(WorkbenchMode.RATES_CUTDOWN) },
             icon = { Icon(Icons.Default.ViewInAr, contentDescription = null) },
-            label = { Text(stringResource(R.string.nav_cutdown)) },
+            label = {
+                Text(stringResource(R.string.nav_cutdown), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             modifier = Modifier.testTag("nav_cutdown"),
         )
         NavigationBarItem(
             selected = activeMode == WorkbenchMode.BATCH_AI,
             onClick = { onSelectMode(WorkbenchMode.BATCH_AI) },
             icon = { Icon(Icons.Default.Calculate, contentDescription = null) },
-            label = { Text(stringResource(R.string.nav_batch_ai)) },
+            label = {
+                Text(stringResource(R.string.nav_batch_ai), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             modifier = Modifier.testTag("nav_batch_ai"),
         )
         NavigationBarItem(
             selected = activeMode == WorkbenchMode.LOGBOOK,
             onClick = { onSelectMode(WorkbenchMode.LOGBOOK) },
             icon = { Icon(Icons.Default.History, contentDescription = null) },
-            label = { Text(stringResource(R.string.nav_logbook)) },
+            label = {
+                Text(stringResource(R.string.nav_logbook), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
             modifier = Modifier.testTag("nav_logbook"),
         )
     }

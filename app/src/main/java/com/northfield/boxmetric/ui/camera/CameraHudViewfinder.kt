@@ -69,6 +69,7 @@ fun CameraHudViewfinder(
     }
 
     DisposableEffect(lifecycleOwner, hasCameraPermission) {
+        var isDisposed = false
         var boundProvider: ProcessCameraProvider? = null
         val providerFuture = runCatching { ProcessCameraProvider.getInstance(context) }.getOrNull()
         if (providerFuture == null) {
@@ -80,6 +81,10 @@ fun CameraHudViewfinder(
         val listener = Runnable {
             runCatching {
                 val provider = providerFuture.get()
+                if (isDisposed) {
+                    provider.unbindAll()
+                    return@runCatching
+                }
                 boundProvider = provider
                 val preview = Preview.Builder().build().also {
                     it.surfaceProvider = previewView.surfaceProvider
@@ -97,13 +102,16 @@ fun CameraHudViewfinder(
                 )
                 onImageCaptureReady(capture)
             }.onFailure {
-                onImageCaptureReady(null)
-                onCameraUnavailable()
+                if (!isDisposed) {
+                    onImageCaptureReady(null)
+                    onCameraUnavailable()
+                }
             }
         }
         providerFuture.addListener(listener, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            isDisposed = true
             runCatching { boundProvider?.unbindAll() }
             onImageCaptureReady(null)
         }

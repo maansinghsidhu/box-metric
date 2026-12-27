@@ -1,0 +1,70 @@
+appId: com.northfield.boxmetric
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "btn_header_pro_badge"
+    timeout: 15000
+- tapOn:
+    id: "btn_header_pro_badge"
+- extendedWaitUntil:
+    visible:
+      id: "btn_plan_yearly"
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "switch_pro_preview"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "switch_pro_preview"
+- takeScreenshot: "03_paywall_pro_preview"
+- back
+- extendedWaitUntil:
+    visible:
+      id: "nav_batch_ai"
+    timeout: 8000
+- tapOn:
+    id: "nav_batch_ai"
+- extendedWaitUntil:
+    visible:
+      id: "input_ai_items"
+    timeout: 8000
+- tapOn:
+    id: "input_ai_items"
+- inputText: "2 ceramic mugs and espresso tamper"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "btn_run_ai_packer"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "btn_run_ai_packer"
+- extendedWaitUntil:
+    visible:
+      id: "card_ai_result"
+    timeout: 10000
+- takeScreenshot: "03_ai_packer_result"
+- scrollUntilVisible:
+    element:
+      id: "btn_apply_ai_box"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "btn_apply_ai_box"
+- extendedWaitUntil:
+    visible:
+      id: "canvas_3d_box_unfold"
+    timeout: 10000
+- tapOn:
+    id: "nav_logbook"
+- scrollUntilVisible:
+    element:
+      id: "btn_export_all_csv"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "btn_export_json"
+- takeScreenshot: "03_logbook_pro_exports"

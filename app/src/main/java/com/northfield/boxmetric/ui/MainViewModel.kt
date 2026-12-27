@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.northfield.boxmetric.BuildConfig
 import com.northfield.boxmetric.data.ai.GeminiPackerService
 import com.northfield.boxmetric.data.billing.BillingUiState
 import com.northfield.boxmetric.data.billing.PlayBillingManager
@@ -580,7 +581,7 @@ private fun assembleWorkbenchUiState(draft: DraftInputs, persisted: PersistedSna
         heightMm = draft.heightMm,
         actualWeightGrams = draft.actualWeightGrams,
     ).sanitized()
-    val isPro = persisted.billing.isPlayProActive || persisted.prefs.debugProPreviewEnabled
+    val isPro = persisted.billing.isPlayProActive || (BuildConfig.DEBUG && persisted.prefs.debugProPreviewEnabled)
     val allCarriers = if (isPro) {
         CarrierDimWeightEngine.defaultCarriers + persisted.customCarriers
     } else {

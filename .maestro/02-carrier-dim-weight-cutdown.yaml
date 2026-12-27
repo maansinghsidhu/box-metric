@@ -1,0 +1,44 @@
+appId: com.northfield.boxmetric
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: "nav_cutdown"
+    timeout: 15000
+- tapOn:
+    id: "nav_cutdown"
+- extendedWaitUntil:
+    visible:
+      id: "canvas_3d_box_unfold"
+    timeout: 10000
+- assertVisible:
+    id: "txt_volume_girth"
+- tapOn:
+    id: "slider_unfold"
+    point: "85%,50%"
+- scrollUntilVisible:
+    element:
+      id: "slider_cutdown_trim"
+    direction: DOWN
+    timeout: 10000
+- tapOn:
+    id: "slider_cutdown_trim"
+    point: "75%,50%"
+- extendedWaitUntil:
+    visible:
+      id: "txt_cutdown_savings_usd"
+    timeout: 8000
+- takeScreenshot: "02_cutdown_3d_savings"
+- swipe:
+    start: "50%, 85%"
+    end: "50%, 30%"
+- scrollUntilVisible:
+    element:
+      id: "btn_export_pdf"
+    direction: DOWN
+    timeout: 10000
+- assertVisible:
+    id: "btn_share_text"
+- assertVisible:
+    id: "btn_export_csv_single"

@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -55,8 +55,8 @@ fun IsometricBoxUnfoldCanvas(
     isDarkSurface: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    var yawDeg by remember { mutableFloatStateOf(36f) }
-    var pitchDeg by remember { mutableFloatStateOf(26f) }
+    var yawDeg by rememberSaveable { mutableFloatStateOf(36f) }
+    var pitchDeg by rememberSaveable { mutableFloatStateOf(26f) }
 
     Canvas(
         modifier = modifier
